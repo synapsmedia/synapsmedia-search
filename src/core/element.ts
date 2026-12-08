@@ -29,7 +29,7 @@ const UPGRADED_PROPERTIES = ['adapter', 'translations', 'labels', 'config', 'ren
 interface FlatItem {
   sectionId: string;
   item: SearchItem;
-  position: number; // 1-based, within its section — matches Vellumine's analytics `position`
+  position: number; // 1-based, within its section (the `position` adapters receive in onSelect)
 }
 
 function emit<T>(el: HTMLElement, name: string, detail: T, cancelable = false): CustomEvent<T> {

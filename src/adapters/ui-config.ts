@@ -1,8 +1,8 @@
 import type { SearchConfig, SiteSettings, SynapsMediaSearchLabels } from '../core/types';
 
 /**
- * The search widget settings a site keeps (labels, theme, language, colours), in the
- * shape Vellumine introduced, which our panel kept. Used by the Synaps Media adapter.
+ * The search widget settings a Synaps Media site keeps (labels, theme, language,
+ * colours), as its search API returns them. Used by the Synaps Media adapter.
  */
 export interface SearchUIColors {
   bgPrimary: string;
@@ -71,7 +71,7 @@ function readableTextOn(background: string): string | undefined {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#000000' : '#ffffff';
 }
 
-/** A palette (the keys Vellumine's search.min.js themed with, kept by our backend) as our tokens. */
+/** A site's colour palette, as the Synaps Media search API returns it, as our design tokens. */
 export function paletteTokens(p: Palette | undefined): Record<string, string> {
   if (!p) return {};
   const tokens: Record<string, string | undefined> = {};
@@ -88,7 +88,7 @@ export function paletteTokens(p: Palette | undefined): Record<string, string> {
   tokens.muted = tokens.secondary = tokens.placeholder = tokens['badge-fg'] = textSecondary;
   tokens.border = tokens['border-hover'] = tokens['avatar-fallback-bg'] = border;
   tokens['badge-bg'] = tokens['avatar-bg'] = bgSecondary;
-  // Vellumine marks its selected / hovered result with a 10% accent tint.
+  // The selected / hovered result gets a 10% tint of the accent colour.
   if (accent) tokens['selected-bg'] = `color-mix(in srgb, ${accent} 10%, transparent)`;
   if (highlight) {
     tokens['highlight-bg'] = highlight;

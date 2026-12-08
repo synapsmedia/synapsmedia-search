@@ -1,17 +1,19 @@
-// The Synaps Media adapter, started the way our search gateway's per-site loader does:
-// a classic script in Ghost's sodoSearch.url that imports start.js and passes the
-// site's settings (no window globals). The search API and Ghost are mocked.
-//   A. settings given: site colours and labels, results with highlights, query + click
-//      events; the Ghost adapter is never downloaded;
+// The Synaps Media adapter as a site uses it: Ghost's sodoSearch.url points at
+// loader-synapsmedia.js, and the search API is the site's own <site URL>/.search/.
+// The search API and Ghost are mocked.
+//   A. settings from /.search/config, fetched only once a visitor reaches for search:
+//      site colours and labels, results with highlights, query + click events; the
+//      Ghost adapter is never downloaded;
 //   B. config null (search off for the site): Ghost's own search;
-//   C. the search API fails: falls back to Ghost's own search.
+//   C. the search API fails: falls back to Ghost's own search;
+//   D. the settings can't be had: Ghost's own search;
+//   E. settings on the page (a JSON block): no config request.
 //
 //   npm run build && node scripts/smoke-test-synapsmedia.mjs
 import { chromium } from 'playwright';
 import { GHOST, GHOST_KEY, check, mockGhost, readDialog, startServer, trackBundles, type } from './test-server.mjs';
 
-const API = 'https://search.example.test';
-const SITE = 'site-key-1';
+const API = `${GHOST}/.search`;
 
 const CONFIG = {
   theme: 'light',
@@ -36,54 +38,58 @@ const RESULT = {
   authors: [],
 };
 
-// What the gateway serves at /<siteKey>/loader.js (synaps-media-search-service src/loader.ts).
-const gatewayLoader = (url) => {
-  const config = url.searchParams.get('config') === 'null' ? null : CONFIG;
-  const options = JSON.stringify({ siteKey: SITE, api: API, config });
-  return `(function(){var s=document.currentScript;import(new URL("/dist/start.js",s.src).href).then(function(m){m.start({script:s,adapter:"synapsmedia",options:${options}})})})();`;
-};
-
+// What Ghost writes for sodoSearch.url, plus (for E) a settings block in code injection.
 const server = await startServer({
-  '/loader.js': gatewayLoader,
   '/': (url) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,">
-<script defer src="/loader.js?config=${url.searchParams.get('config')}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${GHOST}/" data-locale="en" crossorigin="anonymous"></script>
+<script defer src="/dist/loader-synapsmedia.js" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${GHOST}/" data-locale="en" crossorigin="anonymous"></script>
+${url.searchParams.has('inline') ? `<script type="application/json" data-sm-search-config>${JSON.stringify({ options: { config: { labels: { searchPlaceholder: 'Inline settings' } } } })}</script>` : ''}
 </head><body><a data-ghost-search href="#">Search</a></body></html>`,
 });
 
 const browser = await chromium.launch();
 const errors = [];
+const cors = { 'Access-Control-Allow-Origin': '*' }; // the test page isn't on the mocked site's origin
 
-async function openAndSearch({ query, config = 'on', apiStatus = 200 }) {
+async function openAndSearch({ query, config = CONFIG, configStatus = 200, searchStatus = 200, inline = false }) {
   const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
   tab.on('pageerror', (e) => errors.push(String(e)));
   const bundles = trackBundles(tab);
   const ghost = await mockGhost(tab);
+  const requests = [];
   const events = [];
-  const searches = [];
+  // Registered after mockGhost, so it wins for /.search/.
   await tab.route(`${API}/**`, async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === `/${SITE}/events`) {
+    requests.push(url.pathname);
+    if (url.pathname === '/.search/config') {
+      return route.fulfill({ status: configStatus, contentType: 'application/json', headers: cors, body: JSON.stringify(config) });
+    }
+    if (url.pathname === '/.search/events') {
       events.push(JSON.parse(route.request().postData() || '{}'));
-      return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+      return route.fulfill({ status: 204, headers: cors });
     }
-    if (url.pathname === `/${SITE}/search`) {
-      searches.push(url.searchParams.get('q'));
-      return route.fulfill({ status: apiStatus, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(RESULT) });
+    if (url.pathname === '/.search/search') {
+      return route.fulfill({ status: searchStatus, contentType: 'application/json', headers: cors, body: JSON.stringify(RESULT) });
     }
-    return route.fulfill({ status: 404 });
+    return route.fulfill({ status: 404, headers: cors });
   });
-  await tab.goto(`${server.base}/?config=${config}`, { waitUntil: 'networkidle' });
+  await tab.goto(`${server.base}/${inline ? '?inline' : ''}`, { waitUntil: 'networkidle' });
+  const beforeSearch = [...requests];
   await tab.click('[data-ghost-search]');
   await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
   await type(tab, query);
   await tab.waitForTimeout(1000);
-  return { tab, events, searches, bundles, ghost };
+  return { tab, requests, beforeSearch, events, bundles, ghost };
 }
 
+const searches = (requests) => requests.filter((p) => p === '/.search/search');
+
 try {
-  console.log('A. settings from the gateway');
+  console.log('A. settings from /.search/config');
   const a = await openAndSearch({ query: 'hostng' });
   const resultA = await readDialog(a.tab);
+  check(a.beforeSearch.length === 0, 'nothing under /.search/ on page load', a.beforeSearch);
+  check(a.requests.filter((p) => p === '/.search/config').length === 1, 'the settings, once', a.requests);
   check(!resultA.error && resultA.items.length === 1, 'one result from the search API', resultA);
   check(resultA.placeholder === 'Search the archive', "the site's labels", resultA.placeholder);
   check(resultA.colors.includes('--sm-search-bg: #ffffff') && resultA.colors.includes("theme='dark'"), "the site's colours, in the shadow root", resultA.colors);
@@ -104,18 +110,33 @@ try {
   await a.tab.close();
 
   console.log('B. search off for the site');
-  const b = await openAndSearch({ query: 'ghost', config: 'null' });
+  const b = await openAndSearch({ query: 'ghost', config: null });
   const resultB = await readDialog(b.tab);
   check(!resultB.error && resultB.items.length > 0, "Ghost's own search answers", resultB.items);
-  check(b.searches.length === 0 && b.events.length === 0, 'the search API is not called', { searches: b.searches, events: b.events });
+  check(searches(b.requests).length === 0 && b.events.length === 0, 'the search API is not called', { requests: b.requests, events: b.events });
   check(b.bundles.includes('adapters/ghost.js'), 'the Ghost adapter loads when needed', b.bundles);
   await b.tab.close();
 
   console.log('C. the search API fails');
-  const c = await openAndSearch({ query: 'ghost', apiStatus: 503 });
+  const c = await openAndSearch({ query: 'ghost', searchStatus: 503 });
   const resultC = await readDialog(c.tab);
   check(!resultC.error && resultC.items.length > 0, 'falls back to Ghost', resultC.items);
   await c.tab.close();
+
+  console.log("D. the settings can't be had");
+  const d = await openAndSearch({ query: 'ghost', configStatus: 503 });
+  const resultD = await readDialog(d.tab);
+  check(!resultD.error && resultD.items.length > 0, "Ghost's own search answers", resultD.items);
+  check(searches(d.requests).length === 0, 'the search API is not called', d.requests);
+  await d.tab.close();
+
+  console.log('E. settings on the page');
+  const e = await openAndSearch({ query: 'hostng', inline: true });
+  const resultE = await readDialog(e.tab);
+  check(!e.requests.includes('/.search/config'), 'no config request', e.requests);
+  check(resultE.placeholder === 'Inline settings', "the page's settings", resultE.placeholder);
+  check(!resultE.error && resultE.items.length === 1, 'results from the search API', resultE);
+  await e.tab.close();
 } finally {
   await browser.close();
   server.close();
