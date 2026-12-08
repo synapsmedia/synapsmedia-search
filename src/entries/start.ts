@@ -1,8 +1,8 @@
 /**
  * start.js: the loader as an ES module, for pages that use modules and for a
- * script that sets a site's settings itself (Synaps Media's search gateway):
+ * script that passes its settings itself:
  *
- *   import('…/start.js').then(({ start }) => start({ script, adapter: 'synapsmedia', options: { … } }));
+ *   import('…/start.js').then(({ start }) => start({ script, adapter: 'ghost', labels: { … } }));
  *
  * The bundles are found next to this file.
  */

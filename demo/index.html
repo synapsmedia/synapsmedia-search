@@ -206,13 +206,9 @@
       <div id="panel-synapsmedia" hidden>
         <div class="row">
           <div class="field">
-            <label for="sm-site">Site key</label>
-            <input id="sm-site" type="text" placeholder="e.g. DyVD41-lRgtc" autocomplete="off" />
-            <small>The key in the site's loader URL: <code>search.synaps.media/&lt;key&gt;/loader.js</code>.</small>
-          </div>
-          <div class="field">
             <label for="sm-api">Search API</label>
-            <input id="sm-api" type="url" value="https://search.synaps.media" autocomplete="off" />
+            <input id="sm-api" type="url" placeholder="https://example.com/.search/" autocomplete="off" />
+            <small>The site's URL followed by <code>.search/</code>. Its settings come from <code>config</code> there.</small>
           </div>
         </div>
       </div>

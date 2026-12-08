@@ -1,6 +1,6 @@
 /**
  * The loader: the small classic script a page includes (loader*.js), and start.js
- * for module users and our search gateway. It costs almost nothing until a visitor
+ * for module users. It costs almost nothing until a visitor
  * shows they're about to search:
  *
  *   - listens for search buttons, Cmd/Ctrl+K and `#/search` (core/triggers.ts);
@@ -184,10 +184,23 @@ export function start(startOptions: StartOptions): Loader {
       const el = (document.querySelector('sm-search') as SearchElement | null)
         ?? (document.body.appendChild(document.createElement('sm-search')) as SearchElement);
 
-      const [core, adapterModule, pack] = await Promise.all([
+      // The adapter is created as soon as its module arrives, while the dialog is still
+      // downloading, so whatever it fetches first (a site's settings) runs alongside.
+      // An adapter the page set already (before the bundle loaded) stays.
+      const createAdapter = (adapterModule: AdapterModule | null): SearchAdapter | null => {
+        if (el.adapter || !adapterModule?.createAdapter) return null;
+        try {
+          return adapterModule.createAdapter(settings.options ?? {}, env);
+        } catch (error) {
+          warn(`the ${settings.adapter} adapter could not start: ${error instanceof Error ? error.message : error}`);
+          return null;
+        }
+      };
+
+      const [core, adapter, pack] = await Promise.all([
         import(/* @vite-ignore */ `${base}search.js`),
         adapterUrl
-          ? (import(/* @vite-ignore */ adapterUrl) as Promise<AdapterModule>).catch((error) => {
+          ? (import(/* @vite-ignore */ adapterUrl) as Promise<AdapterModule>).then(createAdapter, (error) => {
               warn(`could not load the adapter ${adapterUrl}`, error);
               return null;
             })
@@ -202,14 +215,7 @@ export function start(startOptions: StartOptions): Loader {
       if (pack) el.translations = pack;
       if (settings.config) el.config = settings.config as Record<string, unknown>;
       if (settings.labels) el.labels = settings.labels;
-      // An adapter the page set already (before the bundle loaded) stays.
-      if (!el.adapter && adapterModule?.createAdapter) {
-        try {
-          el.adapter = adapterModule.createAdapter(settings.options ?? {}, env);
-        } catch (error) {
-          warn(`the ${settings.adapter} adapter could not start: ${error instanceof Error ? error.message : error}`);
-        }
-      }
+      if (adapter && !el.adapter) el.adapter = adapter;
 
       el.dispatchEvent(new CustomEvent('sm-search:ready', { bubbles: true, composed: true, detail: { element: el, adapter: el.adapter } }));
       loaded = el;

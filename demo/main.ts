@@ -130,19 +130,17 @@ $('#connect').addEventListener('click', async () => {
       await instance.adapter.init?.(contextFor(instance));
       setStatus(`Connected to ${adminUrl} (Ghost Content API).`, 'ok');
     } else {
-      const siteKey = (($('#sm-site') as HTMLInputElement).value || '').trim();
       const api = (($('#sm-api') as HTMLInputElement).value || '').trim();
-      if (!siteKey || !api) {
-        setStatus('Enter the site key and the search API.', 'error');
+      if (!api) {
+        setStatus("Enter the site's search API.", 'error');
         return;
       }
       instance.adapter = new SynapsMediaAdapter({
-        siteKey,
         api,
         ghostFallback: adminUrl && apiKey ? { adminUrl, apiKey } : undefined,
       });
       await instance.adapter.init?.(contextFor(instance));
-      setStatus(`Connected to site ${siteKey} on ${api}.`, 'ok');
+      setStatus(`Connected to ${api}.`, 'ok');
     }
   } catch (err) {
     setStatus(`Failed to connect: ${(err as Error)?.message || err}`, 'error');
@@ -156,7 +154,7 @@ $('#connect').addEventListener('click', async () => {
 // ---- remember the form across reloads ----------------------------------
 
 const STORAGE_KEY = 'synapsmedia-search-demo';
-const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'sm-site', 'sm-api', 'locale', 'debounce', 'theme', 'style-variant'];
+const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'sm-api', 'locale', 'debounce', 'theme', 'style-variant'];
 
 interface SavedForm {
   tab?: Tab;

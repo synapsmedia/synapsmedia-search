@@ -3,21 +3,28 @@ import { applyUIConfig, type SearchUIConfig } from '../ui-config';
 import { SynapsMediaAnalytics } from './analytics';
 
 /**
- * Adapter for Synaps Media's Complete Search. The site's settings come with the
- * script (no extra request); queries and events go to the search API:
+ * Adapter for Synaps Media's Complete Search. The search API lives on the site
+ * itself, under `<site URL>/.search/`:
  *
- *   GET  <api>/<siteKey>/search?q=&page=   posts, tags and authors, with highlight ranges
- *   POST <api>/<siteKey>/events            query and click events (insights)
+ *   GET  <api>/config                the site's settings (labels, colours, theme);
+ *                                    null when search is off for the site
+ *   GET  <api>/search?q=&page=       posts, tags and authors, with highlight ranges
+ *   POST <api>/events                query and click events (insights)
  *
- * Falls back to Ghost's own search when the site's search is off (`config: null`)
- * or the search API fails to answer. The Ghost adapter (and its search library)
- * is downloaded only then.
+ * The settings are fetched when the adapter is created, which the loader does
+ * when a visitor reaches for search, alongside the dialog's own download.
+ *
+ * Falls back to Ghost's own search when the site's search is off (config `null`),
+ * or when the settings or search requests fail. The Ghost adapter (and its search
+ * library) is downloaded only then.
  */
 export interface SynapsMediaAdapterOptions {
-  siteKey: string;
-  /** The search API's base URL. */
+  /** The search API's base URL, e.g. `https://example.com/.search/`. */
   api: string;
-  /** The site's widget settings. `null`: search is off for the site, use Ghost's. */
+  /**
+   * The site's widget settings, if the page already has them. Left out, they're
+   * fetched from `<api>/config`. `null`: search is off for the site, use Ghost's.
+   */
   config?: SearchUIConfig | null;
   /** Ghost fallback (data-sodo-search / data-key). */
   ghostFallback?: { adminUrl: string; apiKey: string };
@@ -60,9 +67,8 @@ function toItem(item: ResultItem): SearchItem {
 }
 
 export class SynapsMediaAdapter implements SearchAdapter {
-  #siteKey: string;
   #api: string;
-  #config: SearchUIConfig | null;
+  #config: Promise<SearchUIConfig | null>;
   #ghostFallback?: SynapsMediaAdapterOptions['ghostFallback'];
   #fallback: SearchAdapter | null = null;
   #ctx: SearchContext | null = null;
@@ -75,24 +81,37 @@ export class SynapsMediaAdapter implements SearchAdapter {
   }
 
   constructor(options: SynapsMediaAdapterOptions) {
-    this.#siteKey = options.siteKey;
     this.#api = options.api.replace(/\/+$/, '');
-    this.#config = options.config === undefined ? {} : options.config;
     this.#ghostFallback = options.ghostFallback;
-    this.#analytics = new SynapsMediaAnalytics(this.#endpoint('events'), options.siteKey);
+    this.#analytics = new SynapsMediaAnalytics(this.#endpoint('events'));
+    // Started now, so it runs while the dialog itself downloads.
+    this.#config = options.config === undefined ? this.#fetchConfig() : Promise.resolve(options.config);
   }
 
-  #endpoint(action: 'search' | 'events'): string {
-    return `${this.#api}/${encodeURIComponent(this.#siteKey)}/${action}`;
+  #endpoint(action: 'config' | 'search' | 'events'): string {
+    return `${this.#api}/${action}`;
+  }
+
+  /** The site's settings; null (Ghost's search) when search is off or they can't be had. */
+  async #fetchConfig(): Promise<SearchUIConfig | null> {
+    try {
+      const res = await fetch(this.#endpoint('config'));
+      if (!res.ok) return null;
+      const config: unknown = await res.json();
+      return config && typeof config === 'object' ? (config as SearchUIConfig) : null;
+    } catch {
+      return null;
+    }
   }
 
   async init(ctx: SearchContext): Promise<void> {
     this.#ctx = ctx;
-    if (!this.#config) {
+    const config = await this.#config;
+    if (!config) {
       await this.#activateFallback(ctx);
       return;
     }
-    applyUIConfig(ctx.element, this.#config);
+    applyUIConfig(ctx.element, config);
   }
 
   async #activateFallback(ctx: SearchContext): Promise<boolean> {
@@ -168,16 +187,14 @@ export class SynapsMediaAdapter implements SearchAdapter {
 }
 
 /**
- * For loaders (adapters/synapsmedia.js). The site key and search API come from
- * `options` (our gateway's loader) or the loader's `data-site` / `data-api`
- * (or `?site=&api=`); Ghost's own key, from the tag Ghost writes, is the fallback.
+ * For loaders (adapters/synapsmedia.js). The search API is the site's own
+ * `<site URL>/.search/`, from the URL Ghost writes in `data-sodo-search`;
+ * `options.api` or the loader's `data-api` (`?api=`) can name another. Ghost's
+ * own key, from the same tag, is the fallback.
  */
 export function createAdapter(options: Partial<SynapsMediaAdapterOptions>, env: AdapterEnv): SynapsMediaAdapter {
-  const siteKey = options.siteKey || env.params.site;
-  const api = options.api || env.params.api;
-  if (!siteKey || !api) throw new Error('missing site key or search API (data-site and data-api)');
+  const api = options.api || env.params.api || `${env.adminUrl}/.search/`;
   return new SynapsMediaAdapter({
-    siteKey,
     api,
     config: options.config,
     ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey } : undefined),

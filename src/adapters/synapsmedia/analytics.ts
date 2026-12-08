@@ -6,26 +6,23 @@ import type { SearchItem } from '../../core/types';
  * `keepalive`, so there's no CORS preflight and a click's event survives the
  * navigation it causes.
  *
- * A visitor can opt out per site: localStorage `sm_search_analytics_excluded_<siteKey>` = 1.
+ * A visitor can opt out on a site: localStorage `sm_search_analytics_excluded` = 1.
  */
 const SEARCH_DEBOUNCE_MS = 600;
+const EXCLUSION_KEY = 'sm_search_analytics_excluded';
 
-function exclusionKey(siteKey: string): string {
-  return `sm_search_analytics_excluded_${siteKey}`;
-}
-
-export function isAnalyticsExcluded(siteKey: string): boolean {
+export function isAnalyticsExcluded(): boolean {
   try {
-    return localStorage.getItem(exclusionKey(siteKey)) === '1';
+    return localStorage.getItem(EXCLUSION_KEY) === '1';
   } catch {
     return false;
   }
 }
 
-export function setAnalyticsExcluded(siteKey: string, excluded: boolean): void {
+export function setAnalyticsExcluded(excluded: boolean): void {
   try {
-    if (excluded) localStorage.setItem(exclusionKey(siteKey), '1');
-    else localStorage.removeItem(exclusionKey(siteKey));
+    if (excluded) localStorage.setItem(EXCLUSION_KEY, '1');
+    else localStorage.removeItem(EXCLUSION_KEY);
   } catch {
     // storage may be unavailable (private browsing, etc.)
   }
@@ -33,17 +30,15 @@ export function setAnalyticsExcluded(siteKey: string, excluded: boolean): void {
 
 export class SynapsMediaAnalytics {
   #url: string;
-  #siteKey: string;
   #pendingTimer: ReturnType<typeof setTimeout> | null = null;
   #tracked = new Set<string>();
 
-  constructor(url: string, siteKey: string) {
+  constructor(url: string) {
     this.#url = url;
-    this.#siteKey = siteKey;
   }
 
   #send(body: Record<string, unknown>): void {
-    if (isAnalyticsExcluded(this.#siteKey)) return;
+    if (isAnalyticsExcluded()) return;
     try {
       fetch(this.#url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }).catch(() => {});
     } catch {

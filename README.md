@@ -11,7 +11,7 @@ It loads in pieces, and only when needed:
 | File | What it is |
 |---|---|
 | `loader-ghost.js` | A small classic script (~2.6 KB gzip). It waits for a visitor to reach for search, then loads the rest. Uses Ghost's own search index. |
-| `loader-synapsmedia.js` | The same, for Synaps Media's Complete Search. |
+| `loader-synapsmedia.js` | The same, for Synaps Media's Complete Search: its search API is the site's own `<site URL>/.search/`. |
 | `loader.js` | The same, without an adapter: the page brings its own. |
 | `search.js` | The dialog, as an ES module. |
 | `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`. |
@@ -141,6 +141,7 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
+| Synaps Media's search API | `?api=`, JSON `options.api` | the site's `<site URL>/.search/` |
 
 Attributes on the element win over `config`, and `config` over what an adapter
 brings from the site's own settings.
