@@ -1,0 +1,62 @@
+name: Release
+
+# Every push to main: test, then semantic-release reads the commit messages since the last
+# version tag (Conventional Commits) and, when there is something to release, publishes
+# @synapsmedia/search to npm, tags it, writes CHANGELOG.md and makes a GitHub release.
+#   fix: → patch   feat: → minor   feat!: or "BREAKING CHANGE:" → major
+#
+# It runs only while the repository is public, and needs the NPM_TOKEN secret (or npm
+# trusted publishing for this workflow).
+on:
+  push:
+    branches: [main]
+  # Run again from GitHub (Actions > Release > Run workflow), e.g. after a failed publish
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit signatures
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run size
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+
+      # Versions start at 0.1.0: with no version tag yet, semantic-release would start at
+      # 1.0.0. A v0.0.0 tag on the first commit makes the first feat: commit after it 0.1.0.
+      - name: Start versions at 0.0.0
+        run: |
+          if [ -z "$(git tag --list 'v*')" ]; then
+            root=$(git rev-list --max-parents=0 HEAD | tail -1)
+            git tag v0.0.0 "$root"
+            git push origin v0.0.0
+          fi
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npx semantic-release

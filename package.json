@@ -1,0 +1,72 @@
+{
+  "name": "@synapsmedia/search",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A search dialog for Ghost sites: a drop-in for sodo-search, with lazy loaders, adapters and locale packs as ES modules",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/synapsmedia/synapsmedia-search.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/entries/search.d.ts",
+      "import": "./dist/search.js"
+    },
+    "./start": {
+      "types": "./dist/types/entries/start.d.ts",
+      "import": "./dist/start.js"
+    },
+    "./adapters/ghost": {
+      "types": "./dist/types/adapters/ghost/index.d.ts",
+      "import": "./dist/adapters/ghost.js"
+    },
+    "./adapters/synapsmedia": {
+      "types": "./dist/types/adapters/synapsmedia/index.d.ts",
+      "import": "./dist/adapters/synapsmedia.js"
+    },
+    "./locales/*": "./dist/locales/*.js",
+    "./dist/*": "./dist/*"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/smoke-test-loader.mjs && node scripts/smoke-test-synapsmedia.mjs",
+    "size": "node scripts/size-report.mjs",
+    "import-locales": "node scripts/import-ghost-locales.mjs"
+  },
+  "dependencies": {
+    "flexsearch": "0.8.212"
+  },
+  "devDependencies": {
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^11.0.6",
+    "@semantic-release/npm": "^13.2.0",
+    "playwright": "^1.63.0",
+    "semantic-release": "^24.2.9",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.3"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ],
+    "plugins": [
+      "@semantic-release/commit-analyzer",
+      "@semantic-release/release-notes-generator",
+      "@semantic-release/changelog",
+      "@semantic-release/npm",
+      "@semantic-release/github",
+      "@semantic-release/git"
+    ]
+  }
+}

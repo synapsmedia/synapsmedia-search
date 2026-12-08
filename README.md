@@ -1,0 +1,317 @@
+# @synapsmedia/search
+
+`<sm-search>`: a search dialog for Ghost sites. It looks and behaves like Ghost's
+own search (`@tryghost/sodo-search`) out of the box, and you can restyle it with
+CSS custom properties, `::part()` or `<template>`s. Results come from an adapter,
+so the same dialog works with Ghost's own search index, Synaps Media's Complete
+Search, or your own backend.
+
+It loads in pieces, and only when needed:
+
+| File | What it is |
+|---|---|
+| `loader-ghost.js` | A small classic script (~2.6 KB gzip). It waits for a visitor to reach for search, then loads the rest. Uses Ghost's own search index. |
+| `loader-synapsmedia.js` | The same, for Synaps Media's Complete Search. |
+| `loader.js` | The same, without an adapter: the page brings its own. |
+| `search.js` | The dialog, as an ES module. |
+| `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`. |
+| `locales/<lang>.js` | One ES module per language: 46 so far. |
+| `start.js` | The loader as an ES module. |
+
+On page load only the loader downloads. When a visitor hovers or focuses a
+search button, the loader fetches the dialog, the adapter and the locale pack
+together. A click, Cmd/Ctrl+K or a `#/search` URL opens the dialog. A first
+search with Ghost's index downloads about 28 KB (gzip) in all.
+
+## Use it
+
+Every file is in the package's `dist/` folder. Below, `<CDN>` stands for
+`https://cdn.jsdelivr.net/npm/@synapsmedia/search@<version>/dist`, with the
+version pinned (for example `0.1.0`): the loader loads everything else from its own version.
+
+### 1. In place of Ghost's search: change `sodoSearch.url`
+
+In Ghost's config (`config.production.json`, or `sodoSearch__url` in the
+environment), point `sodoSearch.url` at a loader:
+
+```json
+"sodoSearch": { "url": "<CDN>/loader-ghost.js", "styles": "" }
+```
+
+Ghost then writes the script tag with its Content API key and the site's
+locale, and the loader reads them. Settings that Ghost has no attribute for go
+in the URL's query string:
+
+```
+<CDN>/loader-ghost.js?theme=auto&debounce=150
+```
+
+### 2. With code injection, when you can't change Ghost's config
+
+Add the loader to **Site header** in Settings → Code injection, **without**
+`defer`:
+
+```html
+<script src="<CDN>/loader-ghost.js"></script>
+```
+
+The loader takes over from Ghost's built-in search:
+- it handles the search buttons, Cmd/Ctrl+K and `#/search` before Ghost's
+  search does, so Ghost's search never opens;
+- Ghost's search never downloads its index either: hovering a search button
+  no longer triggers it;
+- it reads the Content API key and locale from Ghost's own script tag, so
+  there's nothing to paste.
+
+Ghost still downloads its own search script, but it stays idle.
+
+### 3. Settings and strings without JavaScript
+
+A JSON block anywhere on the page, for example in code injection:
+
+```html
+<script type="application/json" data-sm-search-config>
+{
+  "locale": "tr",
+  "labels": { "searchPlaceholder": "Arşivde ara…" },
+  "config": { "theme": "dark", "pageSize": 8 },
+  "triggers": { "selector": ".my-search-button", "hotkey": true }
+}
+</script>
+```
+
+It can also choose the adapter (`"adapter": "ghost"`, or the URL of your own
+adapter module) and pass its `"options"`.
+
+### 4. Settings, strings and adapters with JavaScript
+
+The `<sm-search>` element is the handle; there are no global variables. The
+loader fires `sm-search:ready` once everything has loaded, before the dialog
+first opens:
+
+```html
+<script>
+document.addEventListener('sm-search:ready', ({ target }) => {
+  target.labels = { cancel: 'Kapat' };          // merged into the page's labels
+  target.config = { theme: 'auto' };            // merged too; null removes a key
+  target.renderers = { post: myPostRenderer };  // optional
+});
+</script>
+```
+
+With `loader.js`, which has no adapter, set one there:
+
+```js
+target.adapter = {
+  async search(query, { signal }) {
+    const res = await fetch(`/my-search?q=${encodeURIComponent(query)}`, { signal });
+    return { query, sections: [{ id: 'posts', items: await res.json() }] };
+  },
+};
+```
+
+You can also set properties before the dialog has loaded, on an `<sm-search>`
+you put in the page yourself. They are kept when it loads.
+
+### 5. As ES modules
+
+```js
+import { defineSynapsMediaSearch, bindTriggers } from '@synapsmedia/search';
+import { GhostAdapter } from '@synapsmedia/search/adapters/ghost';
+import tr from '@synapsmedia/search/locales/tr';
+
+defineSynapsMediaSearch();
+const el = document.body.appendChild(document.createElement('sm-search'));
+el.translations = tr;
+el.adapter = new GhostAdapter({ adminUrl: 'https://example.com', apiKey: '<content-api-key>' });
+bindTriggers(el);                 // search buttons, Cmd/Ctrl+K, #/search
+```
+
+Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => start({ adapter: 'ghost' }))`.
+
+## Settings
+
+| Setting | Where | Default |
+|---|---|---|
+| Adapter | loader file, `?adapter=`, JSON `adapter` | the loader's |
+| Locale | Ghost's `data-locale`, `?locale=`, JSON `locale`, `<html lang>` | `en` |
+| Theme: `light`, `dark` or `auto` (follows the OS) | `?theme=`, `config.theme`, `theme` attribute | `light` |
+| Wait after typing, in ms | `?debounce=`, `config.debounce`, `debounce` attribute | 0 for Ghost, 200 otherwise |
+| Results per section before "Show more" | `?page-size=`, `config.pageSize` | 10 |
+| Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
+| Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
+| Load everything once the page is idle | `?preload=idle` | on intent |
+
+Attributes on the element win over `config`, and `config` over what an adapter
+brings from the site's own settings.
+
+## Translations
+
+Strings are layered, lowest first:
+1. built-in English;
+2. the locale pack;
+3. the site's own labels, from an adapter (Synaps Media sites set them in their dashboard);
+4. the page's `labels`.
+
+A locale pack that loads late never undoes the page's labels.
+
+The dialog translates everything about Ghost content itself: section names
+(`posts`, `pages`, `tags`, `authors`), members-only badges (from each result's
+`visibility`) and "Untitled". Adapters only add strings of their own, named
+`<adapter>.<key>` and looked up with `ctx.t(key, fallback)`, and a locale pack can
+translate those too.
+
+The packs in `src/locales` started from Ghost's own sodo-search translations
+(`@tryghost/i18n`, MIT), via `npm run import-locales -- <Ghost>/packages/i18n/locales`.
+Strings Ghost doesn't have show in English until someone translates them. The
+keys are in `SynapsMediaSearchLabels` (`src/core/types.ts`).
+
+## Styling
+
+Every design token is a `--sm-search-*` custom property; set them anywhere above
+the element, `:root` included:
+
+```css
+:root {
+  --sm-search-font-family: inherit;   /* the site's font instead of sodo's system stack */
+  --sm-search-selected-bg: #eef2ff;
+  --sm-search-radius: 16px;
+  --sm-search-rem: 11px;              /* every size is a multiple of this (sodo: 10px) */
+}
+sm-search::part(mark) { background: #fef08a; }
+```
+
+The full list with defaults is `DESIGN_TOKENS` in `src/core/dialog-styles.ts`.
+Sizes are `n × --sm-search-rem` with sodo's own numbers, so one variable scales
+the whole dialog; `--sm-search-rem: 0.625rem` follows the page's root font size.
+`config.colors` sets tokens from JavaScript: `{ light: { bg: '#fff' }, dark: { bg: '#111' } }`.
+The page's own CSS still wins over it.
+
+### Card / grid layouts
+
+Post and page results (`::part(item-entry)`) carry a hidden image slot,
+`::part(item-image)`. Every section also has a `section-<id>` part
+(`section-posts`, `section-tags`, `section-authors`). Show the slot and the
+element asks the adapter for the feature images of just the results on
+screen. The Ghost adapter makes one Content API request for them. While the
+slot stays hidden, nothing is fetched. A posts grid:
+
+```css
+sm-search::part(section-posts) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  column-gap: 12px;
+}
+sm-search::part(section-title),
+sm-search::part(show-more) { grid-column: 1 / -1; }
+sm-search::part(item-entry) {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-items: start;
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 8px;
+}
+sm-search::part(item-image) { display: block; grid-row: 1; margin-bottom: 10px; }
+sm-search::part(item-title) { grid-row: 2; }
+sm-search::part(badge) { grid-row: 3; justify-self: start; }
+sm-search::part(item-excerpt) {
+  grid-row: 4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+```
+
+Image tokens: `--sm-search-image-aspect-ratio` (16 / 9), `--sm-search-image-radius`,
+`--sm-search-image-bg` (placeholder).
+
+## Writing an adapter
+
+```ts
+interface SearchAdapter {
+  readonly debounce?: number; // suggested wait in ms; 0 for an in-browser index, leave out for 200
+  init?(ctx: SearchContext): void | Promise<void>;   // once, on first open
+  search(query: string, ctx: SearchContext): Promise<SearchResponse>;
+  loadMore?(sectionId: string, query: string, ctx: SearchContext): Promise<LoadMoreResult>;
+  resolveImages?(items: SearchItem[], ctx: SearchContext): Promise<Record<string, string | null>>;
+  onResults?(response: SearchResponse, ctx: SearchContext): void;
+  onSelect?(item: SearchItem, position: number, query: string, ctx: SearchContext): void;
+}
+```
+
+Return sections with the ids `posts`, `pages`, `tags` or `authors`; the
+dialog names them. Give items a `visibility` and the dialog shows the badge.
+A section of your own can bring its own `label`. `ctx.t(key, fallback)` gives
+a string in the visitor's language.
+
+For a loader to create your adapter, publish it as an ES module that exports
+`createAdapter(options, env)`. `env` holds Ghost's site URL and Content API key
+(from Ghost's script tag), the locale, and the loader's other settings. Then
+name its URL as the adapter: `?adapter=https://example.com/my-adapter.js`.
+
+No adapter at all works too. Answer the `sm-search:query` event:
+
+```js
+document.querySelector('sm-search').addEventListener('sm-search:query', (e) => {
+  e.detail.respondWith(myOwnSearch(e.detail.query));
+});
+```
+
+Other events, all on the element and bubbling: `ready`, `open`, `close` (both
+cancelable), `results`, `select` (cancelable), `load-more` and `error`, each
+prefixed `sm-search:`.
+
+## Develop
+
+```bash
+npm install
+npm run dev          # the demo, against a real Ghost site or Synaps Media site
+npm run typecheck
+npm run build        # dist/
+npm run size         # gzip sizes and budgets; fails when over one
+npx playwright install --only-shell chromium
+npm test             # loaders and adapters, built, in a browser; Ghost and APIs mocked
+```
+
+`node scripts/smoke-test.mjs` drives the demo (`npm run dev` first; set
+`SYNAPSMEDIA_SEARCH_DEMO_URL` if it isn't on port 5183) against Ghost's public
+demo site.
+
+```
+src/
+  core/        the <sm-search> element, rendering, strings, triggers (no dependencies)
+  adapters/    ghost (FlexSearch over Ghost's search index, like sodo-search), synapsmedia
+  loader/      the loader: settings, takeover, lazy loading
+  entries/     what dist/ is built from
+  locales/     locale packs
+demo/          a playground
+scripts/       build, size report, smoke tests, locale import
+```
+
+## Releasing
+
+Releases are automatic. Every push to `main` runs the tests, then
+[semantic-release](https://semantic-release.gitbook.io/) reads the commit
+messages since the last version and, if any of them calls for one, publishes
+the package to npm, tags the version, updates `CHANGELOG.md` and makes a GitHub
+release. Commit messages (or the PR title, when merging with squash) follow
+[Conventional Commits](https://www.conventionalcommits.org/):
+
+| Message | Release |
+|---|---|
+| `fix: …` | patch (0.1.0 → 0.1.1) |
+| `feat: …` | minor (0.1.0 → 0.2.0) |
+| `feat!: …`, or a `BREAKING CHANGE:` footer | major (0.x → 1.0.0) |
+| `docs:`, `chore:`, `test:`, `refactor:`, … | none |
+
+Versions start at 0.1.0: the workflow puts a `v0.0.0` tag on the first commit
+when there is no version tag yet. It runs only while the repository is public,
+and publishes with the `NPM_TOKEN` secret.
+
+## License
+
+[MIT](LICENSE). The locale packs started from Ghost's sodo-search translations (`@tryghost/i18n`, MIT, Ghost Foundation).

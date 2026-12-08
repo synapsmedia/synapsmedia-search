@@ -1,0 +1,159 @@
+// The loaders, built (dist/), in a browser, with Ghost's Content API mocked:
+//   1. Ghost's sodoSearch.url → loader-ghost.js: nothing but the loader until a visitor
+//      shows intent; Turkish strings from the locale pack; settings in the query string.
+//   2. Code injection on a page that still runs sodo-search: ours opens on a click,
+//      Cmd/Ctrl+K and #/search; sodo never opens and never downloads its index.
+//   3. loader.js without an adapter: the page sets one in `sm-search:ready`; its JSON
+//      block and its own labels win over the locale pack; a property set before the
+//      bundle loaded is kept.
+//
+//   npm run build && node scripts/smoke-test-loader.mjs
+import { chromium } from 'playwright';
+import { GHOST, GHOST_KEY, check, mockGhost, readDialog, startServer, trackBundles, type } from './test-server.mjs';
+
+const head = (lang = 'en') => `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><link rel="icon" href="data:,">`;
+
+// What Ghost writes for sodoSearch.url (ghost_head.js), here pointing at our loader.
+const ghostTag = (src) =>
+  `<script defer src="${src}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${GHOST}/" data-locale="tr" crossorigin="anonymous"></script>`;
+
+// Behaves like @tryghost/sodo-search's listeners (apps/sodo-search/src/app.tsx), counting what it does.
+const FAKE_SODO = `(function () {
+  var tag = document.currentScript;
+  window.__sodo = { opens: 0, index: 0 };
+  var trigger = function (e) { return e.target instanceof Element && e.target.closest('[data-ghost-search]'); };
+  var open = function () { window.__sodo.opens++; };
+  var isSearch = function () { var p = location.hash.slice(1).split('?')[0]; return p === '/search' || p === '/search/'; };
+  var intent = function (e) {
+    if (!trigger(e)) return;
+    window.__sodo.index++;
+    fetch(tag.dataset.sodoSearch + 'ghost/api/content/search-index/posts/?key=' + tag.dataset.key + '&sodo=1').catch(function () {});
+  };
+  if (isSearch()) open();
+  document.addEventListener('click', function (e) { if (trigger(e)) { e.preventDefault(); open(); } }, true);
+  document.addEventListener('pointerover', intent, true);
+  document.addEventListener('focusin', intent, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); open(); } });
+  window.addEventListener('hashchange', function () { if (isSearch()) open(); });
+})();`;
+
+const server = await startServer({
+  '/sodo-url': `${head()}${ghostTag('/dist/loader-ghost.js?theme=auto')}</head><body>
+    <button data-ghost-search>Search</button></body></html>`,
+  '/fake-sodo.js': FAKE_SODO,
+  // Ghost writes the search tag, then code injection; sodo's tag is deferred, ours isn't.
+  '/takeover': `${head()}${ghostTag('/fake-sodo.js')}
+    <script src="/dist/loader-ghost.js"></script></head><body>
+    <a href="#" data-ghost-search>Search</a><p style="height:2000px">page</p></body></html>`,
+  '/no-adapter': `${head()}<script defer src="/dist/loader.js"></script>
+    <script type="application/json" data-sm-search-config>{ "locale": "tr", "labels": { "searchPlaceholder": "Arşivde ara" } }</script>
+    </head><body><button data-sm-search>Search</button><sm-search></sm-search>
+    <script>
+      document.querySelector('sm-search').config = { theme: 'dark' };
+      document.addEventListener('sm-search:ready', function (e) {
+        e.target.labels = { cancel: 'Kapat' };
+        e.target.adapter = {
+          search: function (q) {
+            return Promise.resolve({ query: q, sections: [{ id: 'posts', items: [{ id: 'x1', type: 'post', url: '#x', title: 'Custom ' + q, visibility: 'paid' }] }] });
+          },
+        };
+      });
+    </script></body></html>`,
+});
+
+const browser = await chromium.launch();
+const errors = [];
+const newTab = async () => {
+  const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
+  tab.on('pageerror', (e) => errors.push(String(e)));
+  tab.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return tab;
+};
+
+try {
+  console.log('1. sodoSearch.url → loader-ghost.js');
+  {
+    const tab = await newTab();
+    const ghost = await mockGhost(tab);
+    const bundles = trackBundles(tab);
+    await tab.goto(`${server.base}/sodo-url`, { waitUntil: 'networkidle' });
+    check(bundles.join() === 'loader-ghost.js', 'only the loader loads with the page', bundles);
+
+    await tab.hover('[data-ghost-search]');
+    await tab.waitForFunction(() => !!customElements.get('sm-search'));
+    await tab.waitForLoadState('networkidle');
+    for (const file of ['search.js', 'adapters/ghost.js', 'locales/tr.js']) check(bundles.includes(file), `hovering loads ${file}`, bundles);
+    check(!bundles.some((f) => f.startsWith('adapters/synapsmedia')), 'no other adapter loads', bundles);
+    check(ghost.length === 0, "Ghost's index waits for the dialog to open", ghost);
+
+    await tab.click('[data-ghost-search]');
+    await type(tab, 'ghost');
+    await tab.waitForTimeout(400);
+    const dialog = await readDialog(tab);
+    check(dialog.open, 'a click opens the dialog');
+    check(dialog.placeholder === 'Yazıları, etiketleri ve yazarları ara', 'Turkish placeholder', dialog.placeholder);
+    check(dialog.sections.join() === 'Yazarlar,Etiketler,Yazılar', 'Turkish section names', dialog.sections);
+    check(dialog.items.length === 4, 'author, tag and two posts', dialog.items);
+    check(dialog.badges.join() === 'Yalnızca üyelere', 'Turkish members-only badge', dialog.badges);
+    check(dialog.theme === 'auto', 'theme from the loader URL (?theme=auto)', dialog.theme);
+    await tab.close();
+  }
+
+  console.log('2. code injection takes over from sodo-search');
+  {
+    const tab = await newTab();
+    const ghost = await mockGhost(tab);
+    await tab.goto(`${server.base}/takeover#/search`, { waitUntil: 'networkidle' });
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    let sodo = await tab.evaluate(() => window.__sodo);
+    check(sodo.opens === 0, '#/search opens ours, not sodo', sodo);
+    check(!(await tab.evaluate(() => location.hash)), 'the #/search hash is cleared');
+
+    await tab.keyboard.press('Escape');
+    await tab.hover('[data-ghost-search]');
+    await tab.click('[data-ghost-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await tab.keyboard.press('Escape');
+    await tab.keyboard.press('Control+k');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'hosting');
+    await tab.waitForTimeout(400);
+    const dialog = await readDialog(tab);
+    sodo = await tab.evaluate(() => window.__sodo);
+    check(sodo.opens === 0 && sodo.index === 0, 'sodo never opens or loads its index', sodo);
+    check(!ghost.some((r) => r.includes('sodo=1')), 'no index request from sodo', ghost);
+    check(ghost.some((r) => r.includes(`key=${GHOST_KEY}`)), "ours uses the key from Ghost's tag", ghost);
+    check(dialog.items.some((i) => i.includes('Ghost hosting explained')), 'results from Ghost', dialog.items);
+    check(dialog.sections.includes('Yazılar'), "locale from Ghost's tag (tr)", dialog.sections);
+    await tab.close();
+  }
+
+  console.log('3. loader.js without an adapter');
+  {
+    const tab = await newTab();
+    const bundles = trackBundles(tab);
+    await tab.goto(`${server.base}/no-adapter`, { waitUntil: 'networkidle' });
+    await tab.click('[data-sm-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'foo');
+    await tab.waitForTimeout(500);
+    const dialog = await readDialog(tab);
+    check(!bundles.some((f) => f.startsWith('adapters/')), 'no adapter bundle loads', bundles);
+    check(dialog.items.length === 1 && dialog.items[0].startsWith('Custom foo'), "the page's adapter answers", dialog.items);
+    check(dialog.badges.join() === 'Yalnızca ücretli üyelere', 'badge from the visibility, in Turkish', dialog.badges);
+    check(dialog.placeholder === 'Arşivde ara', 'label from the JSON block beats the locale pack', dialog.placeholder);
+    check(dialog.cancel === 'Kapat', 'label set in sm-search:ready', dialog.cancel);
+    check(dialog.sections.join() === 'Yazılar', 'other strings from the locale pack', dialog.sections);
+    check(dialog.theme === 'dark', 'config set before the bundle loaded is kept', dialog.theme);
+    await tab.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+
+if (errors.length) {
+  console.error('page errors:', errors);
+  throw new Error('errors on the page during the run');
+}
+console.log('\nLOADER SMOKE TEST PASSED');

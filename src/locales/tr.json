@@ -1,0 +1,17 @@
+{
+  "searchPlaceholder": "Yazıları, etiketleri ve yazarları ara",
+  "cancel": "İptal",
+  "clearSearch": "Aramayı temizle",
+  "posts": "Yazılar",
+  "pages": "Sayfalar",
+  "authors": "Yazarlar",
+  "tags": "Etiketler",
+  "results": "Sonuçlar",
+  "showMoreResults": "Daha fazla sonuç göster",
+  "noResults": "Eşleşme bulunamadı",
+  "loading": "Aranıyor…",
+  "error": "Bir sorun oluştu. Lütfen tekrar deneyin.",
+  "membersOnly": "Yalnızca üyelere",
+  "paidMembersOnly": "Yalnızca ücretli üyelere",
+  "untitled": "Başlıksız"
+}

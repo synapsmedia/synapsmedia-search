@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>synapsmedia-search demo</title>
+  <style>
+    :root {
+      --accent: #6366f1;
+      color-scheme: light dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f6f6f7;
+      color: #15171a;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 1.5rem 1.5rem 0;
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    header h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+    header p { color: #6b7280; margin: 0; font-size: .9rem; }
+
+    main {
+      max-width: 720px;
+      margin: 1.5rem auto;
+      padding: 0 1.5rem 3rem;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .panel {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      padding: .4rem .9rem;
+      border-radius: 999px;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .tab-btn[aria-pressed='true'] { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .85rem; }
+    .field label { font-size: .8rem; font-weight: 600; color: #374151; }
+    .field input, .field select {
+      padding: .5rem .6rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: .9rem;
+    }
+    .field small { color: #6b7280; font-size: .75rem; }
+
+    .row { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .row > * { flex: 1 1 160px; }
+
+    .actions { display: flex; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; align-items: center; }
+    button.primary {
+      appearance: none;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      padding: .55rem 1.1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: .875rem;
+    }
+    button.primary:disabled { opacity: .5; cursor: not-allowed; }
+    button.secondary {
+      appearance: none;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      padding: .55rem 1.1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: .875rem;
+    }
+    #status { font-size: .85rem; color: #6b7280; }
+    #status.ok { color: #16a34a; }
+    #status.error { color: #dc2626; }
+
+    #trigger-demo { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    #trigger-demo a[data-ghost-search] {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      border: 1px dashed var(--accent);
+      padding: .5rem .9rem;
+      border-radius: 6px;
+    }
+    kbd {
+      font-family: ui-monospace, monospace;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: .05rem .4rem;
+      font-size: .8rem;
+    }
+
+    #event-log {
+      max-height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, monospace;
+      font-size: .75rem;
+      background: #0b1020;
+      color: #d1d5db;
+      border-radius: 8px;
+      padding: .75rem;
+      line-height: 1.5;
+    }
+    #event-log .evt-name { color: #a5b4fc; }
+    #event-log div { white-space: pre-wrap; word-break: break-word; }
+
+    /* Live theme-dev sandbox, toggled on <html>: tokens set on :root reach the
+       component like any inherited CSS variable, no selector for it needed. */
+    :root.style-lab {
+      --sm-search-font-family: Georgia, serif;
+      --sm-search-rem: 11px; /* scales the whole dialog 10% up */
+      --sm-search-selected-bg: #dcfce7;
+      --sm-search-radius: 16px;
+      --sm-search-highlight-bg: #fef08a;
+    }
+    :root.style-lab sm-search::part(mark) { color: #7c2d12; }
+
+    /* Grid: posts as image cards, again only a class on <html> — tokens + ::part(),
+       nothing in the component changed. Showing ::part(item-image) is what makes
+       the component fetch feature images (only for the results on screen). */
+    :root.style-grid {
+      --sm-search-width: 880px;
+      --sm-search-max-height: 78vh;
+    }
+    /* Each card spans four rows of the posts grid and shares them through
+       subgrid (image, title, badge, excerpt), so across a row the images,
+       titles and excerpts all start on the same lines. */
+    :root.style-grid sm-search::part(section-posts) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+      column-gap: 12px;
+      row-gap: 0;
+    }
+    :root.style-grid sm-search::part(section-title),
+    :root.style-grid sm-search::part(show-more) {
+      grid-column: 1 / -1;
+    }
+    :root.style-grid sm-search::part(item-entry) {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+      align-items: start;
+      min-width: 0;
+      margin: 0 0 8px;
+      padding: 8px;
+      border-radius: 10px;
+    }
+    :root.style-grid sm-search::part(item-image) {
+      display: block;
+      grid-row: 1;
+      margin-bottom: 10px;
+    }
+    :root.style-grid sm-search::part(item-title) { grid-row: 2; }
+    :root.style-grid sm-search::part(badge) { grid-row: 3; justify-self: start; }
+    :root.style-grid sm-search::part(item-excerpt) {
+      grid-row: 4;
+      margin-top: 4px;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>synapsmedia-search — live demo</h1>
+    <p>Point it at a real Ghost site's Content API, or a site on Synaps Media's Complete Search, and try the dialog.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Backend">
+        <button class="tab-btn" id="tab-ghost" role="tab" aria-pressed="true" data-tab="ghost">Ghost Content API</button>
+        <button class="tab-btn" id="tab-synapsmedia" role="tab" aria-pressed="false" data-tab="synapsmedia">Synaps Media</button>
+      </div>
+
+      <div id="panel-synapsmedia" hidden>
+        <div class="row">
+          <div class="field">
+            <label for="sm-site">Site key</label>
+            <input id="sm-site" type="text" placeholder="e.g. DyVD41-lRgtc" autocomplete="off" />
+            <small>The key in the site's loader URL: <code>search.synaps.media/&lt;key&gt;/loader.js</code>.</small>
+          </div>
+          <div class="field">
+            <label for="sm-api">Search API</label>
+            <input id="sm-api" type="url" value="https://search.synaps.media" autocomplete="off" />
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-ghost">
+        <div class="row">
+          <div class="field">
+            <label for="ghost-url" id="ghost-url-label">Site URL</label>
+            <input id="ghost-url" type="url" placeholder="https://example.com" autocomplete="off" />
+            <small id="ghost-url-hint">The site's public URL — same value Ghost puts in <code>data-sodo-search</code>.</small>
+          </div>
+          <div class="field">
+            <label for="ghost-key" id="ghost-key-label">Content API key</label>
+            <input id="ghost-key" type="text" placeholder="Settings → Integrations → Custom integration" autocomplete="off" />
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="locale">Locale</label>
+          <input id="locale" type="text" value="en" />
+          <small>Loads the locale pack, e.g. <code>tr</code>, <code>de</code>.</small>
+        </div>
+        <div class="field">
+          <label for="debounce">Debounce (ms)</label>
+          <input id="debounce" type="number" min="0" step="50" placeholder="backend default" />
+          <small>Empty: 0 for Ghost, 200 for Synaps Media.</small>
+        </div>
+        <div class="field">
+          <label for="theme">Theme</label>
+          <select id="theme">
+            <option value="light">light (sodo default)</option>
+            <option value="dark">dark</option>
+            <option value="auto">auto (follows OS)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="style-variant">Style</label>
+          <select id="style-variant">
+            <option value="default">default (sodo)</option>
+            <option value="lab">style-lab (CSS-only override)</option>
+            <option value="grid">grid (image cards)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="connect">Connect &amp; mount</button>
+        <span id="status"></span>
+      </div>
+    </section>
+
+    <section class="panel" id="trigger-demo">
+      <strong>Open the dialog:</strong>
+      <a href="#" data-ghost-search>Search (click trigger)</a>
+      <span>·</span>
+      <span><kbd id="hotkey-label">⌘K</kbd></span>
+      <span>·</span>
+      <a href="#/search">#/search hash</a>
+    </section>
+
+    <section class="panel">
+      <strong style="font-size:.85rem;">Event log</strong>
+      <div id="event-log"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
