@@ -4,7 +4,7 @@ import type { HighlightRanges } from './types';
  * Word-prefix highlighter, ported from @tryghost/sodo-search's
  * getMatchIndexes/getHighlightParts. Used as a fallback for adapters (like
  * the Ghost Content API one) that don't return their own highlight ranges —
- * a backend that already ranks/snippets server-side (Vellumine/Typesense)
+ * a backend that already ranks/snippets server-side (Typesense, Algolia, …)
  * should map its own `<mark>` spans to ranges instead of going through this.
  */
 export function matchRanges(text: string, query: string): HighlightRanges {
