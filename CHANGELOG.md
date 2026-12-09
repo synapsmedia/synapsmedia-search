@@ -1,3 +1,10 @@
+# [0.2.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.1.1...v0.2.0) (2026-12-09)
+
+
+### Features
+
+* site label overrides under the dialog's own keys; dist/labels.json with every language's strings ([#4](https://github.com/synapsmedia/synapsmedia-search/issues/4)) ([61b09ed](https://github.com/synapsmedia/synapsmedia-search/commit/61b09ed582fd8322b0af65ed04f43af16b881ffc))
+
 ## [0.1.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.1.0...v0.1.1) (2026-12-09)
 
 
