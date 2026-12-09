@@ -1,6 +1,6 @@
 {
   "name": "@synapsmedia/search",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "A search dialog for Ghost sites: a drop-in for sodo-search, with lazy loaders, adapters and locale packs as ES modules",
   "license": "MIT",

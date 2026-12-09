@@ -1,0 +1,7 @@
+# [0.1.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.0.0...v0.1.0) (2026-12-09)
+
+
+### Features
+
+* search dialog for Ghost sites, a drop-in for sodo-search ([7e68bd7](https://github.com/synapsmedia/synapsmedia-search/commit/7e68bd72c1659d10c207c8dd67bffbeb58ea40f5))
+* Synaps Media search API on the site's own /.search/ path ([#1](https://github.com/synapsmedia/synapsmedia-search/issues/1)) ([63d3df2](https://github.com/synapsmedia/synapsmedia-search/commit/63d3df2f573abc782a2dd3f42d8ef185f493b790))
