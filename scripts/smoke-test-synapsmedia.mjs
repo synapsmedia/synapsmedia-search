@@ -17,7 +17,8 @@ const API = `${GHOST}/.search`;
 
 const CONFIG = {
   theme: 'light',
-  labels: { searchPlaceholder: 'Search the archive' },
+  // A key of the old settings (searchPlaceholder) and one of ours (paidMembersOnly).
+  labels: { searchPlaceholder: 'Search the archive', paidMembersOnly: 'For subscribers', untitledPost: '' },
   colors: {
     light: { bgPrimary: '#ffffff', bgSecondary: '#f5f5f5', textPrimary: '#111111', textSecondary: '#555555', borderColor: '#dddddd', accentColor: '#ff1a75', overlayBg: 'rgba(0,0,0,0.5)', highlightColor: '#ffe08a' },
     dark: { bgPrimary: '#111111', bgSecondary: '#222222', textPrimary: '#eeeeee', textSecondary: '#aaaaaa', borderColor: '#333333', accentColor: '#ff1a75', overlayBg: 'rgba(0,0,0,0.7)', highlightColor: '#806000' },
@@ -94,7 +95,7 @@ try {
   check(resultA.placeholder === 'Search the archive', "the site's labels", resultA.placeholder);
   check(resultA.colors.includes('--sm-search-bg: #ffffff') && resultA.colors.includes("theme='dark'"), "the site's colours, in the shadow root", resultA.colors);
   check(resultA.theme === 'light', "the site's theme", resultA.theme);
-  check(resultA.badges.join() === 'Paid members only', 'badge from the visibility', resultA.badges);
+  check(resultA.badges.join() === 'For subscribers', "badge from the visibility, in the site's words", resultA.badges);
   check(!a.bundles.includes('adapters/ghost.js'), 'the Ghost adapter is not downloaded', a.bundles);
   check(a.ghost.length === 0, 'no Ghost index requests', a.ghost);
   check(await a.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelectorAll('mark').length) > 0, 'highlights');
