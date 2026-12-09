@@ -1,3 +1,10 @@
+## [0.2.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.2.0...v0.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* Turkish dotless ı matches i in the Ghost adapter and in highlights ([#5](https://github.com/synapsmedia/synapsmedia-search/issues/5)) ([f0e9998](https://github.com/synapsmedia/synapsmedia-search/commit/f0e999838713bbe2112f6b784f6310df612d4470))
+
 # [0.2.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.1.1...v0.2.0) (2026-12-09)
 
 
