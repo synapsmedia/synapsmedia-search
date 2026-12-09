@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/synapsmedia/synapsmedia-search.git"
+    "url": "git+https://github.com/synapsmedia/synapsmedia-search.git"
   },
   "publishConfig": {
     "access": "public",

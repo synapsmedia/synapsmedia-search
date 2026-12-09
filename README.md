@@ -311,7 +311,7 @@ release. Commit messages (or the PR title, when merging with squash) follow
 
 Versions start at 0.1.0: the workflow puts a `v0.0.0` tag on the first commit
 when there is no version tag yet. It runs only while the repository is public,
-and publishes with the `NPM_TOKEN` secret.
+and publishes to npm through trusted publishing (OIDC), with no npm token.
 
 ## License
 
