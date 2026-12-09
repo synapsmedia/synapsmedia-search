@@ -42,8 +42,11 @@ export type GhostSection = 'authors' | 'tags' | 'posts';
 const ALL_SECTIONS: GhostSection[] = ['authors', 'tags', 'posts'];
 
 const NOT_FOUND_URL = /\/404\/$/;
-const cjkEncoder = () =>
+// Charset.Default folds accents (ş → s, ğ → g, İ → i), but the Turkish dotless ı has no
+// decomposition to fold, so "yurtdisinda" would never find "Yurtdışında". Map it to i.
+const searchEncoder = () =>
   new Encoder(Charset.Default, {
+    mapper: new Map([['ı', 'i']]),
     finalize: (terms: string[]) => terms.flatMap((term) => tokenizeCjkByCodePoint(term)),
   });
 
@@ -90,7 +93,7 @@ export class GhostAdapter implements SearchAdapter {
     if (this.#ready) return this.#ready;
     const rtl = ctx.dir === 'rtl';
     const tokenize = rtl ? 'reverse' : 'forward';
-    const encoder = cjkEncoder();
+    const encoder = searchEncoder();
 
     this.#postsIndex = new Document({ tokenize, rtl, document: { id: 'id', index: ['title', 'excerpt'], store: true }, encoder });
     this.#authorsIndex = new Document({ tokenize, rtl, document: { id: 'id', index: ['name'], store: true }, encoder });

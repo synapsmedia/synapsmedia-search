@@ -2,16 +2,31 @@ import type { HighlightRanges } from './types';
 
 /**
  * Word-prefix highlighter, ported from @tryghost/sodo-search's
- * getMatchIndexes/getHighlightParts. Used as a fallback for adapters (like
+ * getMatchIndexes/getHighlightParts, matching on folded text so "yasam" marks "Yaşam". Used as a fallback for adapters (like
  * the Ghost Content API one) that don't return their own highlight ranges —
  * a backend that already ranks/snippets server-side (Typesense, Algolia, …)
  * should map its own `<mark>` spans to ranges instead of going through this.
  */
+const MARKS = /[\u0300-\u036f]/g;
+
+/**
+ * Folds one character the way the search index does (case, accents, Turkish ı/İ), and
+ * only when it stays one character: the folded text keeps the original's offsets, so
+ * ranges found in it apply to the original.
+ */
+const foldChar = (char: string): string => {
+  if (char === 'ı' || char === 'İ' || char === 'I') return 'i';
+  const folded = char.normalize('NFD').replace(MARKS, '').toLowerCase();
+  return folded.length === 1 ? folded : char;
+};
+
+export const fold = (text: string): string => text.replace(/[^\u0000-\u007f]|[A-Z]/g, foldChar);
+
 export function matchRanges(text: string, query: string): HighlightRanges {
   if (!text || !query) return [];
 
   let pattern = '';
-  query
+  fold(query)
     .split(' ')
     .filter(Boolean)
     .forEach((word, idx) => {
@@ -22,7 +37,7 @@ export function matchRanges(text: string, query: string): HighlightRanges {
 
   const re = new RegExp(pattern, 'ig');
   const ranges: HighlightRanges = [];
-  for (const m of text.matchAll(re)) {
+  for (const m of fold(text).matchAll(re)) {
     const start = m.index ?? 0;
     // The pattern includes the leading \s boundary in the match; trim it back off.
     const leading = /^\s/.test(m[0]) ? 1 : 0;
