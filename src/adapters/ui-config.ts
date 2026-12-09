@@ -1,8 +1,10 @@
+import { DEFAULT_LABELS } from '../core/i18n';
 import type { SearchConfig, SiteSettings, SynapsMediaSearchLabels } from '../core/types';
 
 /**
- * The search widget settings a Synaps Media site keeps (labels, theme, language,
- * colours), as its search API returns them. Used by the Synaps Media adapter.
+ * The search widget settings a Synaps Media site keeps (label overrides, theme,
+ * colours), as its search API returns them. The language is the page's: Ghost writes
+ * it on the script tag. `language` is only in settings saved before that. Used by the Synaps Media adapter.
  */
 export interface SearchUIColors {
   bgPrimary: string;
@@ -24,23 +26,32 @@ export interface SearchUIConfig {
   advancedSearchEnabled?: boolean;
 }
 
-const RESULTS_LABEL_MAP: Partial<Record<keyof SynapsMediaSearchLabels, string>> = {
+// Label keys of settings saved before sites moved off Vellumine, as ours.
+const LEGACY_LABEL_MAP: Partial<Record<keyof SynapsMediaSearchLabels, string>> = {
   searchPlaceholder: 'searchPlaceholder',
   tags: 'tagsLabel',
   authors: 'authorsLabel',
-  posts: 'resultsLabel',
+  results: 'resultsLabel',
   noResults: 'noResultsMessage',
   loading: 'loadingMessage',
   showMoreResults: 'loadMoreResultsLabel',
   cancel: 'cancelLabel',
+  clearSearch: 'ariaClearLabel',
   untitled: 'untitledPost',
 };
 
+/**
+ * A site's label overrides as ours. Our own keys (see DEFAULT_LABELS) win over the
+ * legacy ones; any other key is dropped, and so is an empty value.
+ */
 export function mapConfigLabels(raw: Record<string, string> | undefined): Partial<SynapsMediaSearchLabels> {
   if (!raw) return {};
   const out: Partial<SynapsMediaSearchLabels> = {};
-  for (const [ours, theirs] of Object.entries(RESULTS_LABEL_MAP) as [keyof SynapsMediaSearchLabels, string][]) {
-    if (raw[theirs]) out[ours] = raw[theirs];
+  for (const [ours, theirs] of Object.entries(LEGACY_LABEL_MAP) as [keyof SynapsMediaSearchLabels, string][]) {
+    if (typeof raw[theirs] === 'string' && raw[theirs]) out[ours] = raw[theirs];
+  }
+  for (const key of Object.keys(DEFAULT_LABELS) as (keyof SynapsMediaSearchLabels)[]) {
+    if (typeof raw[key] === 'string' && raw[key]) out[key] = raw[key];
   }
   return out;
 }

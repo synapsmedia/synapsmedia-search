@@ -2,6 +2,8 @@
 //
 //   1. ES modules, sharing chunks: search.js (the dialog), start.js (the loader as a
 //      module), adapters/<name>.js and locales/<lang>.js, plus chunks/*-[hash].js.
+//      Also dist/labels.json: every locale's strings plus the built-in English, for
+//      tools that show a site's defaults (one file, no module loading).
 //   2. One classic script per loader (loader.js, loader-<adapter>.js). Ghost writes its
 //      search tag as a plain <script>, which can't hold `import` statements, so these
 //      are self-contained and reach the modules above with import().
@@ -9,7 +11,7 @@
 // Inside one version everything has a stable name, except the hashed chunks.
 import { build } from 'vite';
 import { transform } from 'esbuild';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -75,6 +77,16 @@ await build({
     },
   },
 });
+
+// The built-in English comes from src/core/i18n.ts, which imports only types, so its
+// stripped JavaScript runs on its own.
+const i18n = await transform(await readFile(path.join(root, 'src/core/i18n.ts'), 'utf8'), { loader: 'ts', format: 'esm' });
+const { DEFAULT_LABELS } = await import(`data:text/javascript,${encodeURIComponent(i18n.code)}`);
+const labels = { en: DEFAULT_LABELS };
+for (const name of locales) {
+  labels[name] = JSON.parse(await readFile(path.join(root, 'src/locales', `${name}.json`), 'utf8'));
+}
+await writeFile(path.join(root, 'dist/labels.json'), JSON.stringify(labels));
 
 for (const name of LOADERS) {
   console.log(`Building ${name}.js…`);

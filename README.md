@@ -16,6 +16,7 @@ It loads in pieces, and only when needed:
 | `search.js` | The dialog, as an ES module. |
 | `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`. |
 | `locales/<lang>.js` | One ES module per language: 46 so far. |
+| `labels.json` | Every language's strings in one JSON file, with the built-in English under `en`: for tools that show a site's defaults. |
 | `start.js` | The loader as an ES module. |
 
 On page load only the loader downloads. When a visitor hovers or focuses a
@@ -151,7 +152,8 @@ brings from the site's own settings.
 Strings are layered, lowest first:
 1. built-in English;
 2. the locale pack;
-3. the site's own labels, from an adapter (Synaps Media sites set them in their dashboard);
+3. the site's own labels, from an adapter (Synaps Media sites set them in their dashboard,
+   with the keys below; an empty value keeps the default);
 4. the page's `labels`.
 
 A locale pack that loads late never undoes the page's labels.
