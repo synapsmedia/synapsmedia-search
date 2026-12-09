@@ -5,8 +5,8 @@ name: Release
 # @synapsmedia/search to npm, tags it, writes CHANGELOG.md and makes a GitHub release.
 #   fix: → patch   feat: → minor   feat!: or "BREAKING CHANGE:" → major
 #
-# It runs only while the repository is public, and needs the NPM_TOKEN secret (or npm
-# trusted publishing for this workflow).
+# It runs only while the repository is public. It publishes with npm trusted publishing
+# (OIDC, the id-token permission below): no npm token is stored anywhere.
 on:
   push:
     branches: [main]
@@ -58,5 +58,4 @@ jobs:
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npx semantic-release
