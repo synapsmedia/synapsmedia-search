@@ -1,3 +1,10 @@
+## [0.1.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.1.0...v0.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* normalised repository URL; publish with npm trusted publishing ([#3](https://github.com/synapsmedia/synapsmedia-search/issues/3)) ([4a2a812](https://github.com/synapsmedia/synapsmedia-search/commit/4a2a8129dbd604298212c95e6ba1da97bb487e31))
+
 # [0.1.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.0.0...v0.1.0) (2026-12-09)
 
 
