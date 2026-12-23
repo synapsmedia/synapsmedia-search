@@ -19,7 +19,7 @@ export const GHOST_INDEX = {
   tags: [{ id: 't1', name: 'Ghost', url: `${GHOST}/tag/ghost/` }],
 };
 
-/** pages: path → HTML (or a function of the URL). Everything else under /dist/ is served from dist/. */
+/** pages: path → HTML or a file's bytes (or a function of the URL). Everything else under /dist/ is served from dist/. */
 export async function startServer(pages) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -36,7 +36,8 @@ export async function startServer(pages) {
     const page = pages[url.pathname];
     if (!page) return res.writeHead(404).end();
     const body = typeof page === 'function' ? page(url) : page;
-    res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.js') ? 'text/javascript' : 'text/html; charset=utf-8' });
+    const type = { '.js': 'text/javascript', '.json': 'application/json' }[path.extname(url.pathname)] ?? 'text/html; charset=utf-8';
+    res.writeHead(200, { 'Content-Type': type });
     res.end(body);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

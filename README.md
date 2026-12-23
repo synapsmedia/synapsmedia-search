@@ -4,7 +4,7 @@
 own search (`@tryghost/sodo-search`) out of the box, and you can restyle it with
 CSS custom properties, `::part()` or `<template>`s. Results come from an adapter,
 so the same dialog works with Ghost's own search index, Synaps Media's Complete
-Search, or your own backend.
+Search, a static [Pagefind](https://pagefind.app) index, or your own backend.
 
 It loads in pieces, and only when needed:
 
@@ -12,12 +12,14 @@ It loads in pieces, and only when needed:
 |---|---|
 | `loader-ghost.js` | A small classic script (~2.6 KB gzip). It waits for a visitor to reach for search, then loads the rest. Uses Ghost's own search index. |
 | `loader-synapsmedia.js` | The same, for Synaps Media's Complete Search: its search API is the site's own `<site URL>/.search/`. |
+| `loader-pagefind.js` | The same, for a Pagefind index: full-text search from static files. |
 | `loader.js` | The same, without an adapter: the page brings its own. |
 | `search.js` | The dialog, as an ES module. |
-| `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`. |
+| `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`, `pagefind`. |
 | `locales/<lang>.js` | One ES module per language: 46 so far. |
 | `labels.json` | Every language's strings in one JSON file, with the built-in English under `en`: for tools that show a site's defaults. |
 | `start.js` | The loader as an ES module. |
+| `pagefind-record.js` | For whoever builds a Pagefind index (Node): see [Pagefind](#pagefind). |
 
 On page load only the loader downloads. When a visitor hovers or focuses a
 search button, the loader fetches the dialog, the adapter and the locale pack
@@ -137,15 +139,70 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Adapter | loader file, `?adapter=`, JSON `adapter` | the loader's |
 | Locale | Ghost's `data-locale`, `?locale=`, JSON `locale`, `<html lang>` | `en` |
 | Theme: `light`, `dark` or `auto` (follows the OS) | `?theme=`, `config.theme`, `theme` attribute | `light` |
-| Wait after typing, in ms | `?debounce=`, `config.debounce`, `debounce` attribute | 0 for Ghost, 200 otherwise |
+| Wait after typing, in ms | `?debounce=`, `config.debounce`, `debounce` attribute | 0 for Ghost, 100 for Pagefind, 200 otherwise |
 | Results per section before "Show more" | `?page-size=`, `config.pageSize` | 10 |
 | Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
 | Synaps Media's search API | `?api=`, JSON `options.api` | the site's `<site URL>/.search/` |
+| Pagefind's index | `?index=`, JSON `options.index` | the site's `<site URL>/.search/pagefind/` |
 
 Attributes on the element win over `config`, and `config` over what an adapter
 brings from the site's own settings.
+
+## Pagefind
+
+[Pagefind](https://pagefind.app) searches the full text of a site from static files, with
+no server. Build the index with its Node API, and `pagefindRecord()` for each post, page,
+tag and author:
+
+```js
+import * as pagefind from 'pagefind';
+import { pagefindRecord } from '@synapsmedia/search/pagefind-record';
+
+const { index } = await pagefind.createIndex({});
+await index.addCustomRecord(pagefindRecord({
+  kind: 'post',            // post, page, tag or author
+  url: '/my-post/',        // a path (with the site's subdirectory, if any) or a URL
+  title: 'My post',
+  text: 'The post as plain text',
+  language: 'en',          // the site's, the same for every record
+  excerpt: post.custom_excerpt, image: post.feature_image, visibility: post.visibility,
+}));
+await index.writeFiles({ outputPath: 'public/.search/pagefind' });
+```
+
+**The index is public:** anyone can download it. Leave members-only text out of `text`.
+
+Point the loader at another folder with `?index=`. The first search also downloads
+Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
+dialog uses Ghost's own search.
+
+What `pagefindRecord()` takes care of, so that you don't have to:
+- Turkish typed without Turkish letters: `yurtdisinda` finds "Yurtdışında". Pagefind
+  ignores accents, but ı isn't one. For this, Turkish is indexed without Pagefind's
+  knowledge of its endings: `kitap` finds "kitaplar", but `kitaplar` doesn't find "kitap".
+- Pagefind searches all metadata. Kind and visibility are filters instead.
+- Pagefind silently drops a record without text, such as a tag.
+
+An index Pagefind made from a site's HTML works too, with all its pages listed as posts.
+
+### Several indexes, and replacing one
+
+Pagefind can't change an index, only build it again, and that takes memory: about 850 MB
+for 3,000 long posts. A large site can be split into several indexes, searched as one. Put
+each in its own folder, and name the folders in `indexes.json` next to them:
+
+```json
+{ "indexes": ["2025-a1b2/", "2026-c3d4/"] }
+```
+
+Then an edited post means one smaller rebuild. Each index costs visitors some extra
+download, and results are ranked within their own index, so use as few as you can.
+
+`indexes.json` is useful for one index too: put every build in a new folder, then
+replace that one file. Keep the previous folder for a while, because a page that is already
+open still asks for its files.
 
 ## Translations
 
@@ -287,7 +344,7 @@ demo site.
 ```
 src/
   core/        the <sm-search> element, rendering, strings, triggers (no dependencies)
-  adapters/    ghost (FlexSearch over Ghost's search index, like sodo-search), synapsmedia
+  adapters/    ghost (FlexSearch over Ghost's search index, like sodo-search), synapsmedia, pagefind
   loader/      the loader: settings, takeover, lazy loading
   entries/     what dist/ is built from
   locales/     locale packs
