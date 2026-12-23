@@ -6,7 +6,8 @@
 //   C. metadata that isn't text (visibility, kind, image URLs) is not searched;
 //   D. the site's settings apply; the index is used without them; `null` is Ghost's search;
 //   E. no index, or a broken one: Ghost's own search;
-//   F. an index Pagefind made from HTML.
+//   F. an index Pagefind made from HTML;
+//   G. a site split into several indexes, named by indexes.json.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -47,6 +48,21 @@ const SITE = [
 ].map((source) => pagefindRecord({ language: 'tr', ...source }));
 
 const siteFiles = await buildIndex((index) => Promise.all(SITE.map((record) => index.addCustomRecord(record))));
+
+// G: the same site in three indexes, each in a folder of its own. A word only one of them has
+// ("aplomb") must not bring in the others' nearest words ("AP" in "APIs").
+const PARTS = ['b1', 'b2', 'b3'];
+const splitFiles = { [`${INDEX}indexes.json`]: JSON.stringify({ indexes: PARTS.map((part) => `${part}/`) }) };
+const EXTRA = [
+  { kind: 'post', url: '/aplomb/', title: 'Aplomb', text: 'Elma ve aplomb üzerine.' },
+  ...Array.from({ length: 14 }, (_, i) => ({ kind: 'post', url: `/api-${i}/`, title: `Not ${i}`, text: 'APIs ve başka şeyler.' })),
+].map((source) => pagefindRecord({ language: 'tr', ...source }));
+for (const [n, part] of PARTS.entries()) {
+  const files = await buildIndex((index) =>
+    Promise.all([...SITE, ...EXTRA].filter((_, i) => i % PARTS.length === n).map((record) => index.addCustomRecord(record))));
+  for (const [file, body] of Object.entries(files)) splitFiles[file.replace(INDEX, `${INDEX}${part}/`)] = body;
+}
+
 const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
@@ -189,6 +205,27 @@ try {
   const plain = await f.search('gardens');
   check(plain.links.join() === `${f.base}/plain/` && plain.items[0].startsWith('Plain page') && plain.marks.join() === 'gardens', 'listed as a post', plain);
   await f.close();
+
+  console.log('G. several indexes');
+  const g = await openSite(splitFiles);
+  const everywhere = await g.search('elma');
+  check(everywhere.items.length === 10 && everywhere.more, 'the first 10, from all of them', everywhere.items);
+  for (let i = 0; i < 2; i += 1) {
+    await g.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[part="show-more"]').click());
+    await g.tab.waitForTimeout(400);
+  }
+  const all = await details(g.tab);
+  check(new Set(all.links).size === 24 && !all.more, '24 pages in all, each once', all.links);
+  const one = await g.search('aplomb');
+  check(one.links.join() === `${g.base}/aplomb/` && !one.more, "a word in one index: not the others' nearest words", one.links);
+  const turkish = await g.search('yurtdisinda');
+  check(turkish.sections.length === 2 && turkish.links.includes(`${g.base}/gurbet/`), 'sections across indexes', turkish);
+  check(g.requests.filter((p) => p.includes('/wasm.')).length === 1, 'Pagefind itself is downloaded once', g.requests.filter((p) => p.includes('/wasm.')));
+  check(!g.bundles.includes('adapters/ghost.js'), 'the Ghost adapter is not downloaded', g.bundles);
+  await g.close();
+  const partial = await openSite(Object.fromEntries(Object.entries(splitFiles).filter(([p]) => !p.startsWith(`${INDEX}b2/`))));
+  check((await partial.search('ghost')).items.length > 0 && partial.bundles.includes('adapters/ghost.js'), "one of them missing: Ghost's own search");
+  await partial.close();
 } finally {
   await browser.close();
 }

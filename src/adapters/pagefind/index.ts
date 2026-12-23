@@ -11,11 +11,15 @@ import { markDotlessI, showDotlessI } from './record';
  * Build the index with `pagefindRecord()` (./record.ts) for sections, badges and images.
  * An index Pagefind made from a site's HTML works too: all its results are listed as posts.
  *
+ * A folder can also hold several indexes, searched as one: `indexes.json` names their
+ * folders, `{ "indexes": ["a1b2/", "c3d4/"] }`. Whoever builds them can then rebuild one part
+ * of a large site, and can put each build in a new folder: only `indexes.json` changes in place.
+ *
  * Falls back to Ghost's own search when the index can't be loaded or searched, or when
  * the site's settings say search is off (`null`). The Ghost adapter is downloaded only then.
  */
 export interface PagefindAdapterOptions {
-  /** The folder Pagefind wrote, e.g. `https://example.com/.search/pagefind/`. */
+  /** The folder Pagefind wrote, or the one with `indexes.json`, e.g. `https://example.com/.search/pagefind/`. */
   index: string;
   /** What the records' paths are relative to. */
   siteUrl: string;
@@ -46,6 +50,7 @@ interface PagefindResult {
 interface PagefindModule {
   options(options: { ranking?: { metaWeights?: Record<string, number> } }): Promise<void>;
   init(): Promise<void>;
+  mergeIndex(folder: string, options: { ranking?: { metaWeights?: Record<string, number> } }): Promise<void>;
   search(query: string, options?: { filters?: Record<string, { any: string[] }> }): Promise<{
     results: PagefindResult[];
     totalFilters: Record<string, unknown>;
@@ -57,12 +62,6 @@ const SECTIONS = [
   { id: 'tags', kinds: ['tag'] },
   { id: 'posts', kinds: ['post', 'page'] },
 ];
-
-/** A result with its text. Stray: it matches the query in name only (see isStray). */
-interface LoadedItem {
-  item: SearchItem;
-  stray: boolean;
-}
 
 /** Matched results whose text hasn't been downloaded yet, per section. */
 interface Pending {
@@ -96,11 +95,25 @@ export class PagefindAdapter implements SearchAdapter {
   }
 
   async #start(): Promise<PagefindModule> {
-    const pagefind = (await import(/* @vite-ignore */ `${this.#index}pagefind.js`)) as PagefindModule;
+    const [main, ...others] = await this.#folders();
+    const pagefind = (await import(/* @vite-ignore */ `${main}pagefind.js`)) as PagefindModule;
     // Pagefind searches image URLs like any metadata; at weight 0 such a match scores 0 (see #find).
-    await pagefind.options({ ranking: { metaWeights: { image: 0 } } });
+    const options = { ranking: { metaWeights: { image: 0 } } };
+    await pagefind.options(options);
     await pagefind.init();
+    await Promise.all(others.map((folder) => pagefind.mergeIndex(folder, options)));
     return pagefind;
+  }
+
+  /** The indexes to search: those `indexes.json` names, or without one, the folder itself. */
+  async #folders(): Promise<string[]> {
+    const manifest = `${this.#index}indexes.json`;
+    const res = await fetch(manifest);
+    if (res.status === 404) return [this.#index];
+    if (!res.ok) throw new Error(`${manifest} answered ${res.status}`);
+    const { indexes } = (await res.json()) as { indexes?: string[] };
+    if (!indexes?.length) throw new Error(`${manifest} names no indexes`);
+    return indexes.map((folder) => withSlash(new URL(folder, manifest).href));
   }
 
   async init(ctx: SearchContext): Promise<void> {
@@ -148,21 +161,12 @@ export class PagefindAdapter implements SearchAdapter {
     const found = await this.#find(pagefind, query);
     ctx.signal.throwIfAborted(); // a newer query is running: don't download this one's results
 
-    const size = pageSize(ctx);
-    const pages = await Promise.all(found.map(({ results }) => this.#load(results.slice(0, size), query)));
+    const pending = new Map<string, Pending>(found.map(({ id, results }) => [id, { query, results }]));
+    const pages = await Promise.all([...pending.values()].map((section) => this.#nextPage(section, pageSize(ctx))));
     ctx.signal.throwIfAborted();
 
-    // Results for a word the index doesn't have (see isStray): the whole section is.
-    pages.forEach((page, i) => {
-      if (page.every((loaded) => loaded.stray)) found[i].results = [];
-    });
-    this.#pending = new Map(found.map(({ id, results }) => [id, { query, results: results.slice(size) }]));
-    return found.map(({ id, results }, i) => ({
-      id,
-      items: results.length ? pages[i].map((loaded) => loaded.item) : [],
-      hasMore: results.length > size,
-      total: results.length,
-    }));
+    this.#pending = pending;
+    return found.map(({ id }, i) => ({ id, ...pages[i] }));
   }
 
   /** The matches of each section, best first. */
@@ -180,20 +184,34 @@ export class PagefindAdapter implements SearchAdapter {
     return SECTIONS.map(({ id }, i) => ({ id, results: matches(responses[i].results) }));
   }
 
-  /** Downloads the results' text. One that can't be had is left out, unless that's all of them. */
-  async #load(results: PagefindResult[], query: string): Promise<LoadedItem[]> {
-    const loaded = await Promise.allSettled(results.map((result) => result.data()));
-    const items: LoadedItem[] = [];
-    let failure: PromiseRejectedResult | undefined;
-    loaded.forEach((entry, i) => {
-      if (entry.status === 'fulfilled') items.push(this.#toItem(results[i].id, entry.value, query));
-      else failure = entry;
-    });
-    if (failure && !items.length) throw failure.reason;
-    return items;
+  /**
+   * Takes at least a page of results (fewer when there are no more) from a section's pending
+   * ones, leaving out strays (see isStray). They score lower than real matches, so a whole
+   * batch of them means that only strays are left.
+   */
+  async #nextPage(pending: Pending, size: number): Promise<LoadMoreResult> {
+    const items: SearchItem[] = [];
+    while (items.length < size && pending.results.length) {
+      const batch = await this.#load(pending.results.slice(0, size), pending.query);
+      pending.results = batch.length ? pending.results.slice(size) : [];
+      items.push(...batch);
+    }
+    return { items, hasMore: pending.results.length > 0 };
   }
 
-  #toItem(id: string, data: PagefindData, query: string): LoadedItem {
+  /** The results with their text, without strays. One that can't be had is left out, unless that's all of them. */
+  async #load(results: PagefindResult[], query: string): Promise<SearchItem[]> {
+    const loaded = await Promise.allSettled(results.map((result) => result.data()));
+    const failure = loaded.find((entry) => entry.status === 'rejected');
+    if (failure && loaded.every((entry) => entry.status === 'rejected')) throw failure.reason;
+    return loaded.flatMap((entry, i) => (entry.status === 'fulfilled' ? this.#toItem(results[i].id, entry.value, query) ?? [] : []));
+  }
+
+  /** The result as the dialog shows it; null for a stray. */
+  #toItem(id: string, data: PagefindData, query: string): SearchItem | null {
+    const around = parseExcerpt(data.excerpt);
+    if (isStray(around, query)) return null;
+
     const kind = data.filters.kind?.[0] ?? 'post';
     const title = showDotlessI(data.meta.title ?? '');
     const image = data.meta.image;
@@ -208,26 +226,20 @@ export class PagefindAdapter implements SearchAdapter {
       meta: { kind },
     };
 
-    const around = parseExcerpt(data.excerpt);
-    const stray = isStray(around, query);
     if (item.type === 'post') {
       const { text, ranges } = withoutTitle(around, title, showDotlessI(data.content));
       const excerpt = trimExcerptToMatch(text, ranges);
       item.excerpt = excerpt.text;
       item.highlights!.excerpt = excerpt.ranges;
     }
-    return { item, stray };
+    return item;
   }
 
   async loadMore(sectionId: string, query: string, ctx: SearchContext): Promise<LoadMoreResult> {
     if (this.#fallback) return this.#fallback.loadMore?.(sectionId, query, ctx) ?? { items: [], hasMore: false };
     const pending = this.#pending.get(sectionId);
     if (!pending || pending.query !== query) return { items: [], hasMore: false };
-
-    const size = pageSize(ctx);
-    const loaded = await this.#load(pending.results.slice(0, size), query);
-    pending.results = pending.results.slice(size);
-    return { items: loaded.map(({ item }) => item), hasMore: pending.results.length > 0 };
+    return this.#nextPage(pending, pageSize(ctx));
   }
 }
 
@@ -284,18 +296,24 @@ function withoutTitle({ text, ranges }: Excerpt, title: string, content: string)
 }
 
 /**
- * For a word that no word in the index starts with, Pagefind looks for the longest one that
- * begins it. That helps with endings ("hostings" finds "hosting"), but can come down to
- * "a": then "aple" finds every page with an "a". Such a result matches only words of one or
- * two letters that nobody typed. Only Latin
- * letters count: in Chinese, two characters can be a whole word.
+ * For a word that no word in an index starts with, Pagefind looks for the longest one that
+ * begins it. That helps with endings ("hostings" finds "hosting"), but can come down to one
+ * or two letters: then "aple" finds every page with an "a". With several indexes, each does
+ * so for itself, next to the real matches of another.
+ *
+ * So a result counts only when one of its marked words has the first three letters of a word
+ * in the query (y is i: "flies" does find "fly"). Only words in plain Latin letters are
+ * judged: two characters can be a whole word in Chinese, and Pagefind may fold a letter
+ * like ø that this code doesn't.
  */
 function isStray({ text, ranges }: Excerpt, query: string): boolean {
-  if (!ranges.length) return false;
-  const typed = fold(query).split(/[^\p{L}\p{N}]+/u);
+  const plain = (word: string) => fold(word.normalize('NFC')).replaceAll('y', 'i');
+  const typed = plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const judged = (word: string) => /^[ -~\u2018-\u201d]*$/.test(word); // ASCII and curly quotes
+  if (!ranges.length || !typed.every(judged)) return false;
   return ranges.every(([from, to]) => {
-    const word = fold(text.slice(from, to));
-    return /^[a-z]{1,2}$/.test(word) && !typed.includes(word);
+    const word = plain(text.slice(from, to));
+    return judged(word) && !typed.some((start) => word.includes(start.slice(0, 3)));
   });
 }
 

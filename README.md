@@ -187,8 +187,22 @@ What `pagefindRecord()` takes care of, so that you don't have to:
 
 An index Pagefind made from a site's HTML works too, with all its pages listed as posts.
 
-When you replace an index, keep the previous version's files for a while: a page that is
-already open still asks for them.
+### Several indexes, and replacing one
+
+Pagefind can't change an index, only build it again, and that takes memory: about 850 MB
+for 3,000 long posts. A large site can be split into several indexes, searched as one. Put
+each in its own folder, and name the folders in `indexes.json` next to them:
+
+```json
+{ "indexes": ["2025-a1b2/", "2026-c3d4/"] }
+```
+
+Then an edited post means one smaller rebuild. Each index costs visitors some extra
+download, and results are ranked within their own index, so use as few as you can.
+
+`indexes.json` is useful for one index too: put every build in a new folder, then
+replace that one file. Keep the previous folder for a while, because a page that is already
+open still asks for its files.
 
 ## Translations
 
