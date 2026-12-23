@@ -1,3 +1,10 @@
+# [0.3.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.2.1...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* Pagefind adapter: full-text search from a static index ([#9](https://github.com/synapsmedia/synapsmedia-search/issues/9)) ([9ef8637](https://github.com/synapsmedia/synapsmedia-search/commit/9ef86371fdf6006aca23ea63f8f6ba9d15a3b184))
+
 ## [0.2.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.2.0...v0.2.1) (2026-12-09)
 
 
