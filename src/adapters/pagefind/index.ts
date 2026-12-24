@@ -311,13 +311,15 @@ function isStray(words: string[], query: string): boolean {
 /**
  * For loaders (adapters/pagefind.js). The index is the site's own
  * `<site URL>/.search/pagefind/`; `options.index` or the loader's `data-index` (`?index=`)
- * names another.
+ * names another. The site is the one the page is on, unless `options.siteUrl` or
+ * `data-site-url` (`?site-url=`) says otherwise.
  */
 export function createAdapter(options: Partial<PagefindAdapterOptions>, env: AdapterEnv): PagefindAdapter {
   const index = options.index || env.params.index;
+  const siteUrl = options.siteUrl || env.params.siteUrl || env.siteUrl;
   return new PagefindAdapter({
-    index: new URL(index || `${env.adminUrl}/.search/pagefind/`, document.baseURI).href,
-    siteUrl: options.siteUrl || env.adminUrl,
+    index: new URL(index || `${withSlash(siteUrl)}.search/pagefind/`, document.baseURI).href,
+    siteUrl,
     ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey } : undefined),
   });
 }

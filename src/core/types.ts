@@ -98,8 +98,13 @@ export interface SearchAdapter {
 
 /** What a loader knows about the page when it creates an adapter. */
 export interface AdapterEnv {
-  /** Ghost's site URL (`data-sodo-search`, else the page's origin). */
+  /**
+   * Where Ghost's Content API answers: `data-sodo-search`, else the page's origin. Ghost writes
+   * Ghost Admin's address there, which can be on another domain than the site.
+   */
   adminUrl: string;
+  /** The site as the visitor sees it: the page's origin, and the subdirectory in `adminUrl`. */
+  siteUrl: string;
   /** Ghost's Content API key (`data-key`), if the page has one. */
   contentApiKey: string | null;
   locale: string;
