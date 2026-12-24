@@ -1,3 +1,15 @@
+# [0.7.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* Pagefind works when Ghost Admin is on another domain than the site ([888b2b8](https://github.com/synapsmedia/synapsmedia-search/commit/888b2b8fb98a3165a11c1bee5c04328de072704d))
+
+
+### Features
+
+* Pagefind's index can be anywhere, and its address is required ([22fb81a](https://github.com/synapsmedia/synapsmedia-search/commit/22fb81a89914b16d768c60039560359a0378b4bc))
+
 # [0.6.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
