@@ -18,6 +18,10 @@ export interface PagefindSource {
   language: string;
   /** A post's custom excerpt, or what a tag or author says about itself. Searched too. */
   excerpt?: string | null;
+  /** A post's public tags, by name: a search for one finds its posts. */
+  tags?: string[];
+  /** A post's authors, by name. Leave them out on a site with a single author, whose name would find every post. */
+  authors?: string[];
   image?: string | null;
   /** Ghost's visibility: the dialog shows its badge. Defaults to `public`. */
   visibility?: string | null;
@@ -56,14 +60,14 @@ const sentence = (text: string) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : t
 /**
  * A post, page, tag or author as a record for Pagefind's `index.addCustomRecord()`.
  *
- * The title and excerpt are part of the searched text. A word found only in metadata isn't
- * in Pagefind's word list, and for a word it doesn't know, Pagefind returns the pages with
- * the longest word that begins it, often just "a". The adapter doesn't repeat the title in
- * the excerpt it shows.
+ * Everything in `meta` is searched, with a weight per field that the adapter sets: a match in
+ * the title counts most. The title and excerpt are in the text as well, where Pagefind can
+ * highlight them. The adapter doesn't repeat the title in the excerpt it shows. Tags and
+ * authors are only in `meta`: in the text they would show up in excerpts.
  *
- * Everything in `meta` is searched too, so kind and visibility are filters, which come back
- * with a result but aren't: as metadata, "members" would find every members-only post. The
- * image has to be metadata; the adapter ignores matches in it.
+ * Kind and visibility are filters, which come back with a result but aren't searched: as
+ * metadata, "members" would find every members-only post. The image has to be metadata; the
+ * adapter ignores matches in it.
  */
 export function pagefindRecord(source: PagefindSource): PagefindRecord {
   const title = source.title.trim();
@@ -73,6 +77,9 @@ export function pagefindRecord(source: PagefindSource): PagefindRecord {
   const parts = [title, excerpt && !text.startsWith(excerpt) ? sentence(excerpt) : '', text];
 
   const meta: Record<string, string> = { title: markDotlessI(title) };
+  if (excerpt) meta.excerpt = markDotlessI(excerpt);
+  if (source.tags?.length) meta.tags = markDotlessI(source.tags.join(', '));
+  if (source.authors?.length) meta.authors = markDotlessI(source.authors.join(', '));
   if (source.image) meta.image = source.image;
 
   return {

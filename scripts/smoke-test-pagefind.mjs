@@ -7,7 +7,8 @@
 //   D. the site's settings apply; the index is used without them; `null` is Ghost's search;
 //   E. no index, or a broken one: Ghost's own search;
 //   F. an index Pagefind made from HTML;
-//   G. a site split into several indexes, named by indexes.json.
+//   G. a site split into several indexes, named by indexes.json;
+//   H. matches in the title, excerpt, tags and authors, and their order.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -62,6 +63,17 @@ for (const [n, part] of PARTS.entries()) {
     Promise.all([...SITE, ...EXTRA].filter((_, i) => i % PARTS.length === n).map((record) => index.addCustomRecord(record))));
   for (const [file, body] of Object.entries(files)) splitFiles[file.replace(INDEX, `${INDEX}${part}/`)] = body;
 }
+
+// H: "deniz" in the title, the excerpt, a tag, an author's name, and a few times in a text.
+const WEIGHTED = [
+  { kind: 'post', url: '/text/', title: 'Yaz', text: `Sabah deniz sakindi. ${'Kumsalda uzun uzun yürüdük. '.repeat(15)}Akşam deniz kabardı.` },
+  { kind: 'post', url: '/author/', title: 'Kış', text: 'Kar yağdı.', authors: ['Deniz Kaya', 'Ada'] },
+  { kind: 'post', url: '/tag/', title: 'Bahar', text: 'Çiçekler açtı.', tags: ['Deniz', 'Zeytinyağlılar'] },
+  { kind: 'post', url: '/excerpt/', title: 'Güz', excerpt: 'Deniz üzerine', text: 'Yapraklar düştü ve günler kısaldı.' },
+  { kind: 'post', url: '/title/', title: 'Uzun bir deniz yolculuğu üzerine notlar', text: 'Limandan çıktık. '.repeat(60) },
+  ...Array.from({ length: 12 }, (_, i) => ({ kind: 'post', url: `/other-${i}/`, title: `Not ${i}`, text: `Başka bir konu, sayı ${i}.`, authors: ['Ada'], tags: ['Altın', 'A takımı'] })),
+].map((source) => pagefindRecord({ language: 'tr', ...source }));
+const weightedFiles = await buildIndex((index) => Promise.all(WEIGHTED.map((record) => index.addCustomRecord(record))));
 
 const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
@@ -226,6 +238,19 @@ try {
   const partial = await openSite(Object.fromEntries(Object.entries(splitFiles).filter(([p]) => !p.startsWith(`${INDEX}b2/`))));
   check((await partial.search('ghost')).items.length > 0 && partial.bundles.includes('adapters/ghost.js'), "one of them missing: Ghost's own search");
   await partial.close();
+
+  console.log('H. title, excerpt, tags and authors');
+  const h = await openSite(weightedFiles);
+  const paths = (result) => result.links.map((link) => link.slice(h.base.length));
+  const ranked = await h.search('deniz');
+  check(ranked.links.length === 5 && paths(ranked)[0] === '/title/', 'a title match first, even in a long post', paths(ranked));
+  check(['/excerpt/', '/tag/'].every((path) => paths(ranked).indexOf(path) < paths(ranked).indexOf('/text/')), 'the excerpt and tags before a mention in the text', paths(ranked));
+  const tagged = await h.search('zeytinyaglilar');
+  check(paths(tagged).join() === '/tag/' && !/zeytin/i.test(tagged.items[0]), "a tag finds its post, and doesn't show up in the excerpt", tagged);
+  check(paths(await h.search('deniz kaya')).join() === '/author/', 'an author finds their post');
+  check((await h.search('altinlar')).items.length === 10, 'a tag with another ending');
+  check((await h.search('aple')).items.length === 0, "aple: not every post with a tag that starts with an \"A\"");
+  await h.close();
 } finally {
   await browser.close();
 }

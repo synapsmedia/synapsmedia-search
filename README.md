@@ -168,6 +168,8 @@ await index.addCustomRecord(pagefindRecord({
   text: 'The post as plain text',
   language: 'en',          // the site's, the same for every record
   excerpt: post.custom_excerpt, image: post.feature_image, visibility: post.visibility,
+  tags: ['News'],          // names of its public tags: searching for one finds its posts
+  authors: ['Ada', 'Ben'], // leave out when the site has a single author
 }));
 await index.writeFiles({ outputPath: 'public/.search/pagefind' });
 ```
@@ -177,6 +179,9 @@ await index.writeFiles({ outputPath: 'public/.search/pagefind' });
 Point the loader at another folder with `?index=`. The first search also downloads
 Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
 dialog uses Ghost's own search.
+
+Authors and tags have their own sections, above the posts. Among posts, a match in the title
+counts most, then one in the excerpt or a tag, then an author, then the text.
 
 What `pagefindRecord()` takes care of, so that you don't have to:
 - Turkish typed without Turkish letters: `yurtdisinda` finds "Yurtdışında". Pagefind
