@@ -98,6 +98,7 @@ try {
   check(resultA.badges.join() === 'For subscribers', "badge from the visibility, in the site's words", resultA.badges);
   check(!a.bundles.includes('adapters/ghost.js'), 'the Ghost adapter is not downloaded', a.bundles);
   check(a.ghost.length === 0, 'no Ghost index requests', a.ghost);
+  check(await a.tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'synapsmedia', "the adapter's name");
   check(await a.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelectorAll('mark').length) > 0, 'highlights');
   await a.tab.waitForTimeout(800); // the query event is debounced
   await a.tab.evaluate(() => {
@@ -122,6 +123,7 @@ try {
   const c = await openAndSearch({ query: 'ghost', searchStatus: 503 });
   const resultC = await readDialog(c.tab);
   check(!resultC.error && resultC.items.length > 0, 'falls back to Ghost', resultC.items);
+  check(await c.tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'ghost', 'the name of the adapter that answered');
   await c.tab.close();
 
   console.log("D. the settings can't be had");

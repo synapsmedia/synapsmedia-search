@@ -170,6 +170,7 @@ try {
   }
   check((await a.search('a')).items.length > 0, 'a, when typed, is a search');
   check(!a.bundles.includes('adapters/ghost.js'), 'the Ghost adapter is not downloaded', a.bundles);
+  check(await a.tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'pagefind', "the adapter's name");
 
   console.log('B. Turkish without Turkish letters');
   for (const [query, ...marks] of [
@@ -205,6 +206,7 @@ try {
   const missing = await openSite({});
   const fallback = await missing.search('ghost');
   check(!fallback.error && fallback.items.length > 0, "no index: Ghost's own search", fallback);
+  check(await missing.tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'ghost', 'the name of the adapter that answered');
   await missing.close();
   const broken = await openSite(Object.fromEntries(Object.entries(siteFiles).filter(([p]) => !p.endsWith('.pf_fragment'))));
   const ghostTr = await broken.search('fil');

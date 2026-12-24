@@ -75,6 +75,10 @@ export class SynapsMediaAdapter implements SearchAdapter {
   #analytics: SynapsMediaAnalytics;
   #pagination = { query: '', page: 1, totalPages: 0 };
 
+  get name(): string {
+    return this.#fallback?.name ?? 'synapsmedia';
+  }
+
   /** On the search API: the element's default wait. Once on the Ghost fallback, its 0. */
   get debounce(): number | undefined {
     return this.#fallback?.debounce;

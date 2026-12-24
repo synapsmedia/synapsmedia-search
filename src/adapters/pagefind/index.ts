@@ -87,6 +87,10 @@ export class PagefindAdapter implements SearchAdapter {
   #ctx: SearchContext | null = null;
   #pending = new Map<string, Pending>();
 
+  get name(): string {
+    return this.#fallback?.name ?? 'pagefind';
+  }
+
   /** A new word can need another piece of the index, so wait a little; 0 on the Ghost fallback. */
   get debounce(): number | undefined {
     return this.#fallback ? this.#fallback.debounce : 100;
