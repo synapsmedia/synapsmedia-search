@@ -8,7 +8,8 @@
 //   E. no index, or a broken one: Ghost's own search;
 //   F. an index Pagefind made from HTML;
 //   G. a site split into several indexes, named by indexes.json;
-//   H. matches in the title, excerpt, tags and authors, and their order.
+//   H. matches in the title, excerpt, tags and authors, and their order;
+//   I. search analytics, sent to an address of the page's choice.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -79,8 +80,8 @@ const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
 
-const page = (base) => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
-<script defer src="/dist/loader-pagefind.js" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${base}/" data-locale="tr" crossorigin="anonymous"></script>
+const page = (base, params = '') => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<script defer src="/dist/loader-pagefind.js${params}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${base}/" data-locale="tr" crossorigin="anonymous"></script>
 </head><body><a data-ghost-search href="#">Ara</a></body></html>`;
 const ghostFiles = Object.fromEntries(Object.entries(GHOST_INDEX).map(([kind, items]) =>
   [`/ghost/api/content/search-index/${kind}/`, JSON.stringify({ [kind]: items })]));
@@ -89,11 +90,11 @@ const browser = await chromium.launch();
 const errors = [];
 
 /** Opens the search of a site with these files. */
-async function openSite(files, config) {
+async function openSite(files, config, params) {
   const pages = { ...ghostFiles, ...files };
   if (config !== undefined) pages['/.search/config'] = JSON.stringify(config);
   const server = await startServer(pages);
-  pages['/'] = page(server.base);
+  pages['/'] = page(server.base, params);
   const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
   tab.on('pageerror', (e) => errors.push(String(e)));
   const bundles = trackBundles(tab);
@@ -251,6 +252,34 @@ try {
   check((await h.search('altinlar')).items.length === 10, 'a tag with another ending');
   check((await h.search('aple')).items.length === 0, "aple: not every post with a tag that starts with an \"A\"");
   await h.close();
+
+  console.log('I. search analytics');
+  const opened = async (files) => {
+    const site = await openSite(files, undefined, '?events=/collect');
+    const events = [];
+    await site.tab.route('**/collect', (route) => {
+      events.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
+    });
+    return { ...site, events };
+  };
+  const i = await opened(siteFiles);
+  await i.search('ghost');
+  await i.search('gurbet');
+  await i.tab.waitForTimeout(800);
+  check(i.events.length === 1 && i.events[0].q === 'gurbet' && i.events[0].hits === 1 && i.events[0].adapter === 'pagefind', 'one query, the one the visitor settled on', i.events);
+  await i.tab.evaluate(() => {
+    document.querySelector('sm-search').addEventListener('sm-search:select', (e) => e.preventDefault());
+    document.querySelector('sm-search').shadowRoot.querySelector('[part~="item"]').click();
+  });
+  await i.tab.waitForTimeout(300);
+  check(i.events.length === 2 && i.events[1].type === 'click' && i.events[1].url === `${i.base}/gurbet/`, 'the result that was opened', i.events);
+  await i.close();
+  const j = await opened({});
+  await j.search('zzz');
+  await j.tab.waitForTimeout(800);
+  check(j.events.length === 1 && j.events[0].adapter === 'ghost' && j.events[0].hits === 0, "no index: the event says Ghost's search answered", j.events);
+  await j.close();
 } finally {
   await browser.close();
 }

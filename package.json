@@ -24,6 +24,10 @@
       "types": "./dist/types/entries/start.d.ts",
       "import": "./dist/start.js"
     },
+    "./analytics": {
+      "types": "./dist/types/entries/analytics.d.ts",
+      "import": "./dist/analytics.js"
+    },
     "./adapters/ghost": {
       "types": "./dist/types/adapters/ghost/index.d.ts",
       "import": "./dist/adapters/ghost.js"

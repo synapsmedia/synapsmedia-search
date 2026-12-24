@@ -1,7 +1,7 @@
 // Builds dist/ in two passes:
 //
 //   1. ES modules, sharing chunks: search.js (the dialog), start.js (the loader as a
-//      module), adapters/<name>.js, locales/<lang>.js and pagefind-record.js (for
+//      module), analytics.js, adapters/<name>.js, locales/<lang>.js and pagefind-record.js (for
 //      whoever builds a Pagefind index), plus chunks/*-[hash].js.
 //      Also dist/labels.json: every locale's strings plus the built-in English, for
 //      tools that show a site's defaults (one file, no module loading).
@@ -66,6 +66,7 @@ await build({
       entry: {
         search: 'src/entries/search.ts',
         start: 'src/entries/start.ts',
+        analytics: 'src/entries/analytics.ts',
         'pagefind-record': 'src/entries/pagefind-record.ts',
         ...Object.fromEntries(ADAPTERS.map((name) => [`adapters/${name}`, `src/adapters/${name}/index.ts`])),
         ...Object.fromEntries(locales.map((name) => [`locales/${name}`, `src/locales/${name}.json`])),

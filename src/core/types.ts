@@ -71,6 +71,8 @@ export interface LoadMoreResult {
  * `sm-search:query` event with `detail.respondWith(promise)`.
  */
 export interface SearchAdapter {
+  /** What answers the searches, for search analytics. After falling back to another adapter: that one's. */
+  readonly name?: string;
   /**
    * How long (ms) the element waits after the last keypress before calling
    * `search`, unless the page sets the element's `debounce` attribute. A

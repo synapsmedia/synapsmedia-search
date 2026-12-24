@@ -1,6 +1,5 @@
 import type { AdapterEnv, SearchAdapter, SearchContext, SearchItem, SearchResponse } from '../../core/types';
 import { applyUIConfig, type SearchUIConfig } from '../ui-config';
-import { SynapsMediaAnalytics } from './analytics';
 
 /**
  * Adapter for Synaps Media's Complete Search. The search API lives on the site
@@ -72,8 +71,11 @@ export class SynapsMediaAdapter implements SearchAdapter {
   #ghostFallback?: SynapsMediaAdapterOptions['ghostFallback'];
   #fallback: SearchAdapter | null = null;
   #ctx: SearchContext | null = null;
-  #analytics: SynapsMediaAnalytics;
   #pagination = { query: '', page: 1, totalPages: 0 };
+
+  get name(): string {
+    return this.#fallback?.name ?? 'synapsmedia';
+  }
 
   /** On the search API: the element's default wait. Once on the Ghost fallback, its 0. */
   get debounce(): number | undefined {
@@ -83,12 +85,11 @@ export class SynapsMediaAdapter implements SearchAdapter {
   constructor(options: SynapsMediaAdapterOptions) {
     this.#api = options.api.replace(/\/+$/, '');
     this.#ghostFallback = options.ghostFallback;
-    this.#analytics = new SynapsMediaAnalytics(this.#endpoint('events'));
     // Started now, so it runs while the dialog itself downloads.
     this.#config = options.config === undefined ? this.#fetchConfig() : Promise.resolve(options.config);
   }
 
-  #endpoint(action: 'config' | 'search' | 'events'): string {
+  #endpoint(action: 'config' | 'search'): string {
     return `${this.#api}/${action}`;
   }
 
@@ -172,17 +173,6 @@ export class SynapsMediaAdapter implements SearchAdapter {
     const result = await this.#fetch(query, page, ctx.signal);
     this.#pagination = { query, page, totalPages: result.totalPages };
     return { items: result.posts.map(toItem), hasMore: page < result.totalPages };
-  }
-
-  onResults(response: SearchResponse): void {
-    if (this.#fallback) return;
-    const posts = response.sections.find((s) => s.id === 'posts');
-    this.#analytics.trackSearch(response.query, posts?.total ?? posts?.items.length ?? 0);
-  }
-
-  onSelect(item: SearchItem, _position: number, query: string): void {
-    if (this.#fallback) return;
-    this.#analytics.trackClick(item, query);
   }
 }
 

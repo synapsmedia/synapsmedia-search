@@ -7,7 +7,8 @@
 //   B. config null (search off for the site): Ghost's own search;
 //   C. the search API fails: falls back to Ghost's own search;
 //   D. the settings can't be had: Ghost's own search;
-//   E. settings on the page (a JSON block): no config request.
+//   E. settings on the page (a JSON block): no config request;
+//   F. search analytics off, the default: no events.
 //
 //   npm run build && node scripts/smoke-test-synapsmedia.mjs
 import { chromium } from 'playwright';
@@ -42,7 +43,7 @@ const RESULT = {
 // What Ghost writes for sodoSearch.url, plus (for E) a settings block in code injection.
 const server = await startServer({
   '/': (url) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,">
-<script defer src="/dist/loader-synapsmedia.js" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${GHOST}/" data-locale="en" crossorigin="anonymous"></script>
+<script defer src="/dist/loader-synapsmedia.js${url.searchParams.has('quiet') ? '' : '?events=true'}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${GHOST}/" data-locale="en" crossorigin="anonymous"></script>
 ${url.searchParams.has('inline') ? `<script type="application/json" data-sm-search-config>${JSON.stringify({ options: { config: { labels: { searchPlaceholder: 'Inline settings' } } } })}</script>` : ''}
 </head><body><a data-ghost-search href="#">Search</a></body></html>`,
 });
@@ -51,7 +52,7 @@ const browser = await chromium.launch();
 const errors = [];
 const cors = { 'Access-Control-Allow-Origin': '*' }; // the test page isn't on the mocked site's origin
 
-async function openAndSearch({ query, config = CONFIG, configStatus = 200, searchStatus = 200, inline = false }) {
+async function openAndSearch({ query, config = CONFIG, configStatus = 200, searchStatus = 200, page = '' }) {
   const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
   tab.on('pageerror', (e) => errors.push(String(e)));
   const bundles = trackBundles(tab);
@@ -74,7 +75,7 @@ async function openAndSearch({ query, config = CONFIG, configStatus = 200, searc
     }
     return route.fulfill({ status: 404, headers: cors });
   });
-  await tab.goto(`${server.base}/${inline ? '?inline' : ''}`, { waitUntil: 'networkidle' });
+  await tab.goto(`${server.base}/${page}`, { waitUntil: 'networkidle' });
   const beforeSearch = [...requests];
   await tab.click('[data-ghost-search]');
   await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
@@ -99,22 +100,22 @@ try {
   check(!a.bundles.includes('adapters/ghost.js'), 'the Ghost adapter is not downloaded', a.bundles);
   check(a.ghost.length === 0, 'no Ghost index requests', a.ghost);
   check(await a.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelectorAll('mark').length) > 0, 'highlights');
-  await a.tab.waitForTimeout(800); // the query event is debounced
   await a.tab.evaluate(() => {
     const link = document.querySelector('sm-search').shadowRoot.querySelector('[part~="item"]');
     link.addEventListener('click', (e) => e.preventDefault(), { once: true });
     link.click();
   });
   await a.tab.waitForTimeout(500);
-  check(a.events.some((e) => e.type === 'query' && e.q === 'hostng' && e.hits === 1), 'a query event', a.events);
-  check(a.events.some((e) => e.type === 'click' && e.tagSlug === 'news'), 'a click event', a.events);
+  check(a.events.length === 2, 'two events', a.events);
+  check(a.events[0].type === 'query' && a.events[0].q === 'hostng' && a.events[0].hits === 1 && a.events[0].adapter === 'synapsmedia', 'a query event', a.events);
+  check(a.events[1].type === 'click' && a.events[1].tagSlug === 'news' && a.events[1].kind === 'post', 'a click event', a.events);
   await a.tab.close();
 
   console.log('B. search off for the site');
   const b = await openAndSearch({ query: 'ghost', config: null });
   const resultB = await readDialog(b.tab);
   check(!resultB.error && resultB.items.length > 0, "Ghost's own search answers", resultB.items);
-  check(searches(b.requests).length === 0 && b.events.length === 0, 'the search API is not called', { requests: b.requests, events: b.events });
+  check(searches(b.requests).length === 0, 'the search API is not called', b.requests);
   check(b.bundles.includes('adapters/ghost.js'), 'the Ghost adapter loads when needed', b.bundles);
   await b.tab.close();
 
@@ -122,6 +123,7 @@ try {
   const c = await openAndSearch({ query: 'ghost', searchStatus: 503 });
   const resultC = await readDialog(c.tab);
   check(!resultC.error && resultC.items.length > 0, 'falls back to Ghost', resultC.items);
+  check(c.events.length === 1 && c.events[0].adapter === 'ghost' && c.events[0].hits > 0, 'the event names what answered', c.events);
   await c.tab.close();
 
   console.log("D. the settings can't be had");
@@ -132,12 +134,18 @@ try {
   await d.tab.close();
 
   console.log('E. settings on the page');
-  const e = await openAndSearch({ query: 'hostng', inline: true });
+  const e = await openAndSearch({ query: 'hostng', page: '?inline' });
   const resultE = await readDialog(e.tab);
   check(!e.requests.includes('/.search/config'), 'no config request', e.requests);
   check(resultE.placeholder === 'Inline settings', "the page's settings", resultE.placeholder);
   check(!resultE.error && resultE.items.length === 1, 'results from the search API', resultE);
   await e.tab.close();
+
+  console.log('F. search analytics off');
+  const f = await openAndSearch({ query: 'hostng', page: '?quiet' });
+  check((await readDialog(f.tab)).items.length === 1 && f.events.length === 0, 'no events', f.events);
+  check(!f.bundles.includes('analytics.js'), 'analytics.js is not downloaded', f.bundles);
+  await f.tab.close();
 } finally {
   await browser.close();
   server.close();

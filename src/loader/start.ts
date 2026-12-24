@@ -38,6 +38,8 @@ export interface StartOptions {
   labels?: Record<string, string>;
   config?: SearchConfig;
   triggers?: Omit<TriggerOptions, 'takeover'>;
+  /** Where to send searches and opened results (core/analytics.ts): a URL, or `true` for the site's `/.search/events`. */
+  events?: string | boolean;
   /** 'idle': load everything once the page is idle, instead of on intent. */
   preload?: 'intent' | 'idle';
 }
@@ -93,6 +95,7 @@ function settingsFromParams(params: Record<string, string>): Settings {
     locale: params.locale,
     config,
     triggers: { selector: params.triggerSelector, hotkey: flag(params.hotkey), hashRouting: flag(params.hashRouting) },
+    events: params.events === undefined || params.events === 'false' ? undefined : params.events === 'true' || params.events,
     preload: params.preload === 'idle' ? 'idle' : undefined,
   };
 }
@@ -175,6 +178,10 @@ export function start(startOptions: StartOptions): Loader {
       : new URL(settings.adapter, document.baseURI).href;
   }
 
+  const eventsUrl = settings.events
+    ? settings.events === true ? `${adminUrl}/.search/events` : new URL(settings.events, document.baseURI).href
+    : null;
+
   let loading: Promise<SearchElement> | null = null;
   let loaded: SearchElement | null = null;
 
@@ -197,7 +204,7 @@ export function start(startOptions: StartOptions): Loader {
         }
       };
 
-      const [core, adapter, pack] = await Promise.all([
+      const [core, adapter, pack, analytics] = await Promise.all([
         import(/* @vite-ignore */ `${base}search.js`),
         adapterUrl
           ? (import(/* @vite-ignore */ adapterUrl) as Promise<AdapterModule>).then(createAdapter, (error) => {
@@ -208,6 +215,7 @@ export function start(startOptions: StartOptions): Loader {
         localePack
           ? import(/* @vite-ignore */ `${base}locales/${localePack}.js`).then((m) => m.default, () => null)
           : null,
+        eventsUrl ? import(/* @vite-ignore */ `${base}analytics.js`).catch(() => null) : null,
       ]);
       core.defineSynapsMediaSearch();
 
@@ -216,6 +224,7 @@ export function start(startOptions: StartOptions): Loader {
       if (settings.config) el.config = settings.config as Record<string, unknown>;
       if (settings.labels) el.labels = settings.labels;
       if (adapter && !el.adapter) el.adapter = adapter;
+      if (eventsUrl) analytics?.trackSearches(el, eventsUrl);
 
       el.dispatchEvent(new CustomEvent('sm-search:ready', { bubbles: true, composed: true, detail: { element: el, adapter: el.adapter } }));
       loaded = el;

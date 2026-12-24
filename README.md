@@ -145,10 +145,30 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
 | Synaps Media's search API | `?api=`, JSON `options.api` | the site's `<site URL>/.search/` |
+| Search analytics | `?events=true`, or `?events=<URL>`, JSON `events` | off |
 | Pagefind's index | `?index=`, JSON `options.index` | the site's `<site URL>/.search/pagefind/` |
 
 Attributes on the element win over `config`, and `config` over what an adapter
 brings from the site's own settings.
+
+## Search analytics
+
+Off by default. With `?events=true` the dialog posts what visitors search for to the site's own
+`<site URL>/.search/events`; `?events=<URL>` names another address. It works with every adapter.
+From a module: `trackSearches(element, url)` from `@synapsmedia/search/analytics`.
+
+Two events are sent, as JSON in a `text/plain` body:
+
+| `type` | When | Fields |
+|---|---|---|
+| `query` | A visitor stops typing. Once per query and page view. | `q`, `hits`, `adapter` |
+| `click` | A visitor opens a result. | `q`, `id`, `kind`, `url`, `title`, `adapter`, and `tagSlug`, `tagName` if known |
+
+- `hits` counts posts and pages. An adapter that doesn't know its total counts the ones it shows, so
+  only zero is exact there.
+- `adapter` is what answered: `ghost`, `pagefind`, `synapsmedia` or your adapter's `name`. After a
+  fallback it is `ghost`, so you can tell that something is wrong with the index.
+- No cookies and no visitor id. A visitor can opt out with `localStorage.sm_search_analytics_excluded = 1`.
 
 ## Pagefind
 
@@ -298,6 +318,7 @@ Image tokens: `--sm-search-image-aspect-ratio` (16 / 9), `--sm-search-image-radi
 
 ```ts
 interface SearchAdapter {
+  readonly name?: string;     // for search analytics
   readonly debounce?: number; // suggested wait in ms; 0 for an in-browser index, leave out for 200
   init?(ctx: SearchContext): void | Promise<void>;   // once, on first open
   search(query: string, ctx: SearchContext): Promise<SearchResponse>;
