@@ -63,6 +63,14 @@ const SECTIONS = [
   { id: 'posts', kinds: ['post', 'page'] },
 ];
 
+/**
+ * What a match in each field of `meta` counts for, next to 1 for a word in the text; an index
+ * without one of them ignores its weight. The title's is high enough to put title matches
+ * first (Pagefind's own is 5). Pagefind searches image URLs like any other field: at 0 such a
+ * match scores 0 (see #find).
+ */
+const META_WEIGHTS = { title: 10, excerpt: 3, tags: 3, authors: 2, image: 0 };
+
 /** Matched results whose text hasn't been downloaded yet, per section. */
 interface Pending {
   query: string;
@@ -97,8 +105,7 @@ export class PagefindAdapter implements SearchAdapter {
   async #start(): Promise<PagefindModule> {
     const [main, ...others] = await this.#folders();
     const pagefind = (await import(/* @vite-ignore */ `${main}pagefind.js`)) as PagefindModule;
-    // Pagefind searches image URLs like any metadata; at weight 0 such a match scores 0 (see #find).
-    const options = { ranking: { metaWeights: { image: 0 } } };
+    const options = { ranking: { metaWeights: META_WEIGHTS } };
     await pagefind.options(options);
     await pagefind.init();
     await Promise.all(others.map((folder) => pagefind.mergeIndex(folder, options)));
@@ -210,7 +217,7 @@ export class PagefindAdapter implements SearchAdapter {
   /** The result as the dialog shows it; null for a stray. */
   #toItem(id: string, data: PagefindData, query: string): SearchItem | null {
     const around = parseExcerpt(data.excerpt);
-    if (isStray(around, query)) return null;
+    if (isStray(matchedWords(around, data.meta), query)) return null;
 
     const kind = data.filters.kind?.[0] ?? 'post';
     const title = showDotlessI(data.meta.title ?? '');
@@ -296,25 +303,31 @@ function withoutTitle({ text, ranges }: Excerpt, title: string, content: string)
 }
 
 /**
+ * The words that made a page a result: those marked in its text. Without any, the match was in
+ * its tags or authors, which Pagefind doesn't mark, so it is one of their words.
+ */
+function matchedWords({ text, ranges }: Excerpt, { tags = '', authors = '' }: PagefindData['meta']): string[] {
+  if (ranges.length) return ranges.map(([from, to]) => text.slice(from, to));
+  return showDotlessI(`${tags} ${authors}`).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+}
+
+/**
  * For a word that no word in an index starts with, Pagefind looks for the longest one that
  * begins it. That helps with endings ("hostings" finds "hosting"), but can come down to one
  * or two letters: then "aple" finds every page with an "a". With several indexes, each does
  * so for itself, next to the real matches of another.
  *
- * So a result counts only when one of its marked words has the first three letters of a word
+ * So a result counts only when one of its matched words has the first three letters of a word
  * in the query (y is i: "flies" does find "fly"). Only words in plain Latin letters are
  * judged: two characters can be a whole word in Chinese, and Pagefind may fold a letter
  * like ø that this code doesn't.
  */
-function isStray({ text, ranges }: Excerpt, query: string): boolean {
+function isStray(words: string[], query: string): boolean {
   const plain = (word: string) => fold(word.normalize('NFC')).replaceAll('y', 'i');
   const typed = plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const judged = (word: string) => /^[ -~\u2018-\u201d]*$/.test(word); // ASCII and curly quotes
-  if (!ranges.length || !typed.every(judged)) return false;
-  return ranges.every(([from, to]) => {
-    const word = plain(text.slice(from, to));
-    return judged(word) && !typed.some((start) => word.includes(start.slice(0, 3)));
-  });
+  if (!words.length || !typed.every(judged)) return false;
+  return words.map(plain).every((word) => judged(word) && !typed.some((start) => word.includes(start.slice(0, 3))));
 }
 
 /**
