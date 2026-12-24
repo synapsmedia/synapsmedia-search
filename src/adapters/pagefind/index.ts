@@ -18,7 +18,7 @@ import { markDotlessI, showDotlessI } from './record';
  * adapter is downloaded only then.
  */
 export interface PagefindAdapterOptions {
-  /** The folder Pagefind wrote, or the one with `indexes.json`, e.g. `https://example.com/.search/pagefind/`. */
+  /** The folder Pagefind wrote, or the one with `indexes.json`, e.g. `https://example.com/pagefind/`. */
   index: string;
   /** What the records' paths are relative to. */
   siteUrl: string;
@@ -309,16 +309,16 @@ function isStray(words: string[], query: string): boolean {
 }
 
 /**
- * For loaders (adapters/pagefind.js). The index is the site's own
- * `<site URL>/.search/pagefind/`; `options.index` or the loader's `data-index` (`?index=`)
- * names another. The site is the one the page is on, unless `options.siteUrl` or
- * `data-site-url` (`?site-url=`) says otherwise.
+ * For loaders (adapters/pagefind.js). `options.index` or the loader's `data-index` (`?index=`)
+ * says where the index is, relative to the site. The site is the one the page is on, unless
+ * `options.siteUrl` or `data-site-url` (`?site-url=`) says otherwise.
  */
 export function createAdapter(options: Partial<PagefindAdapterOptions>, env: AdapterEnv): PagefindAdapter {
   const index = options.index || env.params.index;
+  if (!index) throw new Error("missing the address of the index (?index= on the loader's URL, or data-index)");
   const siteUrl = options.siteUrl || env.params.siteUrl || env.siteUrl;
   return new PagefindAdapter({
-    index: new URL(index || `${withSlash(siteUrl)}.search/pagefind/`, document.baseURI).href,
+    index: new URL(index, withSlash(siteUrl)).href,
     siteUrl,
     ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey } : undefined),
   });
