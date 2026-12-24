@@ -298,6 +298,7 @@ Image tokens: `--sm-search-image-aspect-ratio` (16 / 9), `--sm-search-image-radi
 
 ```ts
 interface SearchAdapter {
+  readonly name?: string;     // the search engine that answers, e.g. 'ghost'
   readonly debounce?: number; // suggested wait in ms; 0 for an in-browser index, leave out for 200
   init?(ctx: SearchContext): void | Promise<void>;   // once, on first open
   search(query: string, ctx: SearchContext): Promise<SearchResponse>;

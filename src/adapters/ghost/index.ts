@@ -71,6 +71,7 @@ function normalize<T>(results: Array<{ result: Array<{ id: string; doc: T }> }>)
  * actually opens search.
  */
 export class GhostAdapter implements SearchAdapter {
+  readonly name = 'ghost';
   /** The index lives in the browser, so a search per keypress costs nothing (sodo doesn't wait either). */
   readonly debounce = 0;
   #apiUrl: string;
