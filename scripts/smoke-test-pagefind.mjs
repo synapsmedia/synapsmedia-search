@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import { pagefindRecord } from '../dist/pagefind-record.js';
 import { GHOST_INDEX, GHOST_KEY, check, readDialog, startServer, trackBundles, type } from './test-server.mjs';
 
-const INDEX = '/.search/pagefind/';
+const INDEX = '/files/search-index/'; // any folder
 
 async function buildIndex(add) {
   const { index, errors } = await pagefind.createIndex({});
@@ -79,7 +79,7 @@ const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
 
-const page = (base, ghostUrl = `${base}/`, params = '') => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+const page = (base, ghostUrl = `${base}/`, params = `?index=${INDEX}`) => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
 <script defer src="/dist/loader-pagefind.js${params}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${ghostUrl}" data-locale="tr" crossorigin="anonymous"></script>
 </head><body><a data-ghost-search href="#">Ara</a></body></html>`;
 const ghostFiles = Object.fromEntries(Object.entries(GHOST_INDEX).map(([kind, items]) =>
@@ -99,7 +99,7 @@ async function openSite(files) {
   const requests = [];
   tab.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await tab.goto(`${server.base}/`, { waitUntil: 'networkidle' });
-  const beforeSearch = requests.filter((p) => p.startsWith('/.search/') || p.startsWith('/ghost/'));
+  const beforeSearch = requests.filter((p) => p.startsWith(INDEX) || p.startsWith('/ghost/'));
   await tab.click('[data-ghost-search]');
   await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
 
@@ -128,7 +128,7 @@ const details = (tab) => tab.evaluate(() => {
 try {
   console.log('A. an index made with pagefindRecord()');
   const a = await openSite(siteFiles);
-  check(a.beforeSearch.length === 0, 'nothing under /.search/ or from Ghost on page load', a.beforeSearch);
+  check(a.beforeSearch.length === 0, 'nothing from the index or Ghost on page load', a.beforeSearch);
   const yasam = await a.search('yaşam');
   check(yasam.sections.length === 2 && yasam.items.length === 2, 'a tag and a post, each in its section', yasam);
   check(yasam.links.includes(`${a.base}/tag/yurtdisi/`) && yasam.links.includes(`${a.base}/gurbet/`), "paths resolved against the site's URL", yasam.links);
@@ -247,25 +247,29 @@ try {
   console.log('H. Ghost Admin on another domain');
   const h2 = await startServer(Object.fromEntries(Object.entries(siteFiles).map(([p, file]) => [`/blog${p}`, file])));
   const elsewhere = await startServer(ghostFiles);
+  const warnings = [];
   const openBlog = async (server, html) => {
     const tab = await browser.newPage();
     tab.on('pageerror', (e) => errors.push(String(e)));
+    tab.on('console', (m) => m.type() === 'warning' && warnings.push(m.text()));
     await tab.route(`${server.base}/page/`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
     await tab.goto(`${server.base}/page/`);
     await tab.click('[data-ghost-search]');
     await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
     await type(tab, 'fil');
     await tab.waitForTimeout(800);
-    const result = { name: await tab.evaluate(() => document.querySelector('sm-search').adapter.name), ...(await details(tab)) };
+    const result = { name: await tab.evaluate(() => document.querySelector('sm-search').adapter?.name), ...(await details(tab)) };
     await tab.close();
     return result;
   };
-  const blog = await openBlog(h2, page(h2.base, `${elsewhere.base}/blog/`));
+  const blog = await openBlog(h2, page(h2.base, `${elsewhere.base}/blog/`, `?index=${INDEX.slice(1)}`));
   check(blog.name === 'pagefind', "the index is read from the visitor's domain, in the subdirectory", blog);
   check(blog.links.length > 0 && blog.links.every((link) => link.startsWith(`${h2.base}/`)), 'results open there too', blog.links);
 
-  const named = await openBlog(h2, page(h2.base, undefined, `?index=/blog${INDEX}&site-url=${elsewhere.base}/`));
+  const named = await openBlog(h2, page(h2.base, undefined, `?index=${h2.base}/blog${INDEX}&site-url=${elsewhere.base}/`));
   check(named.name === 'pagefind' && named.links[0]?.startsWith(`${elsewhere.base}/`), 'or on the site that ?site-url= names', named);
+  const unnamed = await openBlog(h2, page(h2.base, undefined, ''));
+  check(!unnamed.name && unnamed.links.length === 0 && warnings.some((text) => text.includes('?index=')), 'without ?index=, the console says what is missing', { unnamed, warnings });
   h2.close();
   elsewhere.close();
 } finally {

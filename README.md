@@ -143,8 +143,8 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
-| Pagefind's index | `?index=`, JSON `options.index` | the site's `<site URL>/.search/pagefind/` |
-| The site a Pagefind index is of, for a page on another domain | `?site-url=`, JSON `options.siteUrl` | the page's own domain, with Ghost's subdirectory |
+| Where Pagefind's index is (required for it) | `?index=`, JSON `options.index` | |
+| The site that index is of, for a page on another domain | `?site-url=`, JSON `options.siteUrl` | the page's own domain, with Ghost's subdirectory |
 
 Attributes on the element win over `config`, and `config` over what an adapter
 brings from the site's own settings.
@@ -170,13 +170,20 @@ await index.addCustomRecord(pagefindRecord({
   tags: ['News'],          // names of its public tags: searching for one finds its posts
   authors: ['Ada', 'Ben'], // leave out when the site has a single author
 }));
-await index.writeFiles({ outputPath: 'public/.search/pagefind' });
+await index.writeFiles({ outputPath: 'public/pagefind' });
 ```
 
 **The index is public:** anyone can download it. Leave members-only text out of `text`.
 
-Point the loader at another folder with `?index=`. The first search also downloads
-Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
+Put the folder on any server, and tell the loader where it is:
+
+| `loader-pagefind.js` | The index |
+|---|---|
+| `?index=pagefind/` | in the site's own folder, a subdirectory included: `https://example.com/blog/pagefind/` |
+| `?index=/pagefind/` | at the root of the site's domain |
+| `?index=https://cdn.example.com/my-blog/` | anywhere else. That server has to allow it with an `Access-Control-Allow-Origin` header. |
+
+The first search also downloads Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
 dialog uses Ghost's own search.
 
 Authors and tags have their own sections, above the posts. Among posts, a match in the title
