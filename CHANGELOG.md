@@ -1,3 +1,10 @@
+# [0.5.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* adapters say which search engine answers (`name`) ([#12](https://github.com/synapsmedia/synapsmedia-search/issues/12)) ([a48af85](https://github.com/synapsmedia/synapsmedia-search/commit/a48af8596124e7877cdd01706fe80005a2110de0))
+
 # [0.4.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 
