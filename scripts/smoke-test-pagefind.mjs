@@ -7,7 +7,8 @@
 //   D. no index, or a broken one: Ghost's own search;
 //   E. an index Pagefind made from HTML;
 //   F. a site split into several indexes, named by indexes.json;
-//   G. matches in the title, excerpt, tags and authors, and their order.
+//   G. matches in the title, excerpt, tags and authors, and their order;
+//   H. a site in a subdirectory, whose Ghost Admin is on another domain.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -49,7 +50,7 @@ const SITE = [
 
 const siteFiles = await buildIndex((index) => Promise.all(SITE.map((record) => index.addCustomRecord(record))));
 
-// G: the same site in three indexes, each in a folder of its own. A word only one of them has
+// F: the same site in three indexes, each in a folder of its own. A word only one of them has
 // ("aplomb") must not bring in the others' nearest words ("AP" in "APIs").
 const PARTS = ['b1', 'b2', 'b3'];
 const splitFiles = { [`${INDEX}indexes.json`]: JSON.stringify({ indexes: PARTS.map((part) => `${part}/`) }) };
@@ -63,7 +64,7 @@ for (const [n, part] of PARTS.entries()) {
   for (const [file, body] of Object.entries(files)) splitFiles[file.replace(INDEX, `${INDEX}${part}/`)] = body;
 }
 
-// H: "deniz" in the title, the excerpt, a tag, an author's name, and a few times in a text.
+// G: "deniz" in the title, the excerpt, a tag, an author's name, and a few times in a text.
 const WEIGHTED = [
   { kind: 'post', url: '/text/', title: 'Yaz', text: `Sabah deniz sakindi. ${'Kumsalda uzun uzun yürüdük. '.repeat(15)}Akşam deniz kabardı.` },
   { kind: 'post', url: '/author/', title: 'Kış', text: 'Kar yağdı.', authors: ['Deniz Kaya', 'Ada'] },
@@ -78,8 +79,8 @@ const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
 
-const page = (base) => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
-<script defer src="/dist/loader-pagefind.js" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${base}/" data-locale="tr" crossorigin="anonymous"></script>
+const page = (base, ghostUrl = `${base}/`, params = '') => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<script defer src="/dist/loader-pagefind.js${params}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${ghostUrl}" data-locale="tr" crossorigin="anonymous"></script>
 </head><body><a data-ghost-search href="#">Ara</a></body></html>`;
 const ghostFiles = Object.fromEntries(Object.entries(GHOST_INDEX).map(([kind, items]) =>
   [`/ghost/api/content/search-index/${kind}/`, JSON.stringify({ [kind]: items })]));
@@ -241,6 +242,32 @@ try {
   check((await h.search('altinlar')).items.length === 10, 'a tag with another ending');
   check((await h.search('aple')).items.length === 0, "aple: not every post with a tag that starts with an \"A\"");
   await h.close();
+
+  // Ghost writes Ghost Admin's address on its tag: another origin, without CORS headers here.
+  console.log('H. Ghost Admin on another domain');
+  const h2 = await startServer(Object.fromEntries(Object.entries(siteFiles).map(([p, file]) => [`/blog${p}`, file])));
+  const elsewhere = await startServer(ghostFiles);
+  const openBlog = async (server, html) => {
+    const tab = await browser.newPage();
+    tab.on('pageerror', (e) => errors.push(String(e)));
+    await tab.route(`${server.base}/page/`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    await tab.goto(`${server.base}/page/`);
+    await tab.click('[data-ghost-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'fil');
+    await tab.waitForTimeout(800);
+    const result = { name: await tab.evaluate(() => document.querySelector('sm-search').adapter.name), ...(await details(tab)) };
+    await tab.close();
+    return result;
+  };
+  const blog = await openBlog(h2, page(h2.base, `${elsewhere.base}/blog/`));
+  check(blog.name === 'pagefind', "the index is read from the visitor's domain, in the subdirectory", blog);
+  check(blog.links.length > 0 && blog.links.every((link) => link.startsWith(`${h2.base}/`)), 'results open there too', blog.links);
+
+  const named = await openBlog(h2, page(h2.base, undefined, `?index=/blog${INDEX}&site-url=${elsewhere.base}/`));
+  check(named.name === 'pagefind' && named.links[0]?.startsWith(`${elsewhere.base}/`), 'or on the site that ?site-url= names', named);
+  h2.close();
+  elsewhere.close();
 } finally {
   await browser.close();
 }

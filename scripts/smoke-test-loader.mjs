@@ -73,7 +73,7 @@ const server = await startServer({
       });
     },
     async search(query) {
-      const title = [options.greeting, env.adminUrl, env.contentApiKey, env.locale, env.params.pageSize].join(' ');
+      const title = [options.greeting, env.adminUrl, env.siteUrl, env.contentApiKey, env.locale, env.params.pageSize].join(' ');
       return { query, sections: [{ id: 'posts', items: [
         { id: 'x1', type: 'post', url: '#x', title, visibility: 'paid', highlights: { title: [[0, 2]] } },
         { id: 'x2', type: 'post', url: '#y', title: '' },
@@ -181,7 +181,7 @@ try {
     const dialog = await readDialog(tab);
     check(!bundles.some((f) => f.startsWith('adapters/')), 'no adapter bundle loads', bundles);
     check(await tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'own', "the adapter's name");
-    check(dialog.items[0]?.startsWith(`Hi ${GHOST} ${GHOST_KEY} tr 3`), "its options, and Ghost's tag", dialog.items);
+    check(dialog.items[0]?.startsWith(`Hi ${GHOST} ${server.base} ${GHOST_KEY} tr 3`), "its options, Ghost's tag, and the site's own address", dialog.items);
     check((await tab.evaluate(() => [...document.querySelector('sm-search').shadowRoot.querySelectorAll('mark')].map((n) => n.textContent))).join() === 'Hi', 'its highlights');
     check(dialog.placeholder === 'Search the archive', "the site's labels beat the locale pack", dialog.placeholder);
     check(dialog.cancel === 'Kapat', "the page's labels beat the site's", dialog.cancel);

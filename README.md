@@ -144,6 +144,7 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
 | Pagefind's index | `?index=`, JSON `options.index` | the site's `<site URL>/.search/pagefind/` |
+| The site a Pagefind index is of, for a page on another domain | `?site-url=`, JSON `options.siteUrl` | the page's own domain, with Ghost's subdirectory |
 
 Attributes on the element win over `config`, and `config` over what an adapter
 brings from the site's own settings.
@@ -313,9 +314,11 @@ A section of your own can bring its own `label`. `ctx.t(key, fallback)` gives
 a string in the visitor's language.
 
 For a loader to create your adapter, publish it as an ES module that exports
-`createAdapter(options, env)`. `env` holds Ghost's site URL and Content API key
-(from Ghost's script tag), the locale, and the loader's other settings. Then
-name its URL as the adapter: `?adapter=https://example.com/my-adapter.js`.
+`createAdapter(options, env)`. `env` holds the site's URL (`siteUrl`), the URL and
+key of Ghost's Content API (`adminUrl`, `contentApiKey`, from Ghost's script tag),
+the locale, and the loader's other settings. `adminUrl` can be on another domain
+than the site, when Ghost Admin is. Then name its URL as the adapter:
+`?adapter=https://example.com/my-adapter.js`.
 
 An adapter can bring the site's own settings too, for example ones its owner made in a
 dashboard. They go below what the page itself sets:

@@ -164,8 +164,9 @@ export function start(startOptions: StartOptions): Loader {
   const settings = merge({ adapter: defaultAdapter ?? undefined }, settingsFromParams(params), given, settingsFromPage());
 
   const adminUrl = (ghostTag?.dataset.sodoSearch || location.origin).replace(/\/+$/, '');
+  const siteUrl = location.origin + new URL(adminUrl, location.href).pathname.replace(/\/+$/, '');
   const locale = settings.locale || ghostTag?.dataset.locale || root.lang || 'en';
-  const env: AdapterEnv = { adminUrl, contentApiKey: ghostTag?.dataset.key || null, locale, params };
+  const env: AdapterEnv = { adminUrl, siteUrl, contentApiKey: ghostTag?.dataset.key || null, locale, params };
   const localePack = pickLocale(locale, __LOCALES__);
 
   let adapterUrl: string | null = null;
