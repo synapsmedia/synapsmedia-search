@@ -4,11 +4,10 @@
 //      for search, and the Ghost adapter is never downloaded;
 //   B. Turkish typed without Turkish letters finds the word, shown in its own spelling;
 //   C. metadata that isn't text (visibility, kind, image URLs) is not searched;
-//   D. the site's settings apply; the index is used without them; `null` is Ghost's search;
-//   E. no index, or a broken one: Ghost's own search;
-//   F. an index Pagefind made from HTML;
-//   G. a site split into several indexes, named by indexes.json;
-//   H. matches in the title, excerpt, tags and authors, and their order.
+//   D. no index, or a broken one: Ghost's own search;
+//   E. an index Pagefind made from HTML;
+//   F. a site split into several indexes, named by indexes.json;
+//   G. matches in the title, excerpt, tags and authors, and their order.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -89,9 +88,8 @@ const browser = await chromium.launch();
 const errors = [];
 
 /** Opens the search of a site with these files. */
-async function openSite(files, config) {
+async function openSite(files) {
   const pages = { ...ghostFiles, ...files };
-  if (config !== undefined) pages['/.search/config'] = JSON.stringify(config);
   const server = await startServer(pages);
   pages['/'] = page(server.base);
   const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
@@ -192,17 +190,7 @@ try {
   }
   await a.close();
 
-  console.log("D. the site's settings");
-  check(a.requests.filter((p) => p === '/.search/config').length === 1, 'asked for once; without them search works (A)', a.requests);
-  const d = await openSite(siteFiles, { theme: 'dark', labels: { searchPlaceholder: 'Arşivde ara' } });
-  const settings = await d.search('fil');
-  check(settings.placeholder === 'Arşivde ara' && settings.theme === 'dark' && settings.items.length === 1, 'applied', settings);
-  await d.close();
-  const off = await openSite(siteFiles, null);
-  check((await off.search('ghost')).items.length > 0 && off.bundles.includes('adapters/ghost.js'), "null: Ghost's own search");
-  await off.close();
-
-  console.log('E. no usable index');
+  console.log('D. no usable index');
   const missing = await openSite({});
   const fallback = await missing.search('ghost');
   check(!fallback.error && fallback.items.length > 0, "no index: Ghost's own search", fallback);
@@ -214,13 +202,13 @@ try {
   check((await broken.search('ghost')).items.length > 0, 'for the rest of the visit');
   await broken.close();
 
-  console.log("F. an index of a site's HTML");
+  console.log("E. an index of a site's HTML");
   const f = await openSite(htmlFiles);
   const plain = await f.search('gardens');
   check(plain.links.join() === `${f.base}/plain/` && plain.items[0].startsWith('Plain page') && plain.marks.join() === 'gardens', 'listed as a post', plain);
   await f.close();
 
-  console.log('G. several indexes');
+  console.log('F. several indexes');
   const g = await openSite(splitFiles);
   const everywhere = await g.search('elma');
   check(everywhere.items.length === 10 && everywhere.more, 'the first 10, from all of them', everywhere.items);
@@ -241,7 +229,7 @@ try {
   check((await partial.search('ghost')).items.length > 0 && partial.bundles.includes('adapters/ghost.js'), "one of them missing: Ghost's own search");
   await partial.close();
 
-  console.log('H. title, excerpt, tags and authors');
+  console.log('G. title, excerpt, tags and authors');
   const h = await openSite(weightedFiles);
   const paths = (result) => result.links.map((link) => link.slice(h.base.length));
   const ranked = await h.search('deniz');

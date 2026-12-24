@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { bindTriggers, defineSynapsMediaSearch, pickLocale, type SearchContext, type SynapsMediaSearchElement } from '../src/core';
 import { GhostAdapter } from '../src/adapters/ghost';
-import { SynapsMediaAdapter } from '../src/adapters/synapsmedia';
 
 defineSynapsMediaSearch();
 
@@ -10,44 +9,6 @@ const localePacks = import.meta.glob<{ default: Record<string, string> }>('../sr
 const packName = (file: string) => file.replace(/^.*\/(.+)\.json$/, '$1');
 
 const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel)!;
-
-type Tab = 'ghost' | 'synapsmedia';
-const tabs: Record<Tab, HTMLButtonElement> = {
-  ghost: $('#tab-ghost'),
-  synapsmedia: $('#tab-synapsmedia'),
-};
-// The Ghost Site URL / Content API key fields stay visible on both tabs. On Synaps
-// Media they're the optional fallback, used if the search API doesn't answer.
-const ghostFieldText: Record<Tab, { url: string; key: string; hint: string }> = {
-  ghost: {
-    url: 'Site URL',
-    key: 'Content API key',
-    hint: "The site's public URL — same value Ghost puts in <code>data-sodo-search</code>.",
-  },
-  synapsmedia: {
-    url: 'Site URL (fallback, optional)',
-    key: 'Content API key (fallback, optional)',
-    hint: "Only used if the search API doesn't answer.",
-  },
-};
-const panels: Partial<Record<Tab, HTMLElement>> = { synapsmedia: $<HTMLElement>('#panel-synapsmedia') };
-const ghostUrlLabel = $('#ghost-url-label') as HTMLElement;
-const ghostKeyLabel = $('#ghost-key-label') as HTMLElement;
-const ghostUrlHint = $('#ghost-url-hint') as HTMLElement;
-let activeTab: Tab = 'ghost';
-
-for (const [key, btn] of Object.entries(tabs) as [Tab, HTMLButtonElement][]) {
-  btn.addEventListener('click', () => {
-    activeTab = key;
-    for (const k of Object.keys(tabs) as Tab[]) {
-      tabs[k].setAttribute('aria-pressed', String(k === key));
-      if (panels[k]) panels[k]!.hidden = k !== key;
-    }
-    ghostUrlLabel.textContent = ghostFieldText[key].url;
-    ghostKeyLabel.textContent = ghostFieldText[key].key;
-    ghostUrlHint.innerHTML = ghostFieldText[key].hint;
-  });
-}
 
 const statusEl = $('#status') as HTMLElement;
 function setStatus(text: string, kind: '' | 'ok' | 'error' = '') {
@@ -119,29 +80,15 @@ $('#connect').addEventListener('click', async () => {
   const adminUrl = (($('#ghost-url') as HTMLInputElement).value || '').trim().replace(/\/+$/, '');
   const apiKey = (($('#ghost-key') as HTMLInputElement).value || '').trim();
   try {
-    if (activeTab === 'ghost') {
-      if (!adminUrl || !apiKey) {
-        setStatus('Enter both the site URL and a Content API key.', 'error');
-        return;
-      }
-      instance.adapter = new GhostAdapter({ adminUrl, apiKey });
-      // Prime the index right away so "Connect" surfaces fetch errors immediately,
-      // instead of waiting for the visitor's first open.
-      await instance.adapter.init?.(contextFor(instance));
-      setStatus(`Connected to ${adminUrl} (Ghost Content API).`, 'ok');
-    } else {
-      const api = (($('#sm-api') as HTMLInputElement).value || '').trim();
-      if (!api) {
-        setStatus("Enter the site's search API.", 'error');
-        return;
-      }
-      instance.adapter = new SynapsMediaAdapter({
-        api,
-        ghostFallback: adminUrl && apiKey ? { adminUrl, apiKey } : undefined,
-      });
-      await instance.adapter.init?.(contextFor(instance));
-      setStatus(`Connected to ${api}.`, 'ok');
+    if (!adminUrl || !apiKey) {
+      setStatus('Enter both the site URL and a Content API key.', 'error');
+      return;
     }
+    instance.adapter = new GhostAdapter({ adminUrl, apiKey });
+    // Prime the index right away so "Connect" surfaces fetch errors immediately,
+    // instead of waiting for the visitor's first open.
+    await instance.adapter.init?.(contextFor(instance));
+    setStatus(`Connected to ${adminUrl} (Ghost Content API).`, 'ok');
   } catch (err) {
     setStatus(`Failed to connect: ${(err as Error)?.message || err}`, 'error');
     return;
@@ -154,10 +101,9 @@ $('#connect').addEventListener('click', async () => {
 // ---- remember the form across reloads ----------------------------------
 
 const STORAGE_KEY = 'synapsmedia-search-demo';
-const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'sm-api', 'locale', 'debounce', 'theme', 'style-variant'];
+const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'locale', 'debounce', 'theme', 'style-variant'];
 
 interface SavedForm {
-  tab?: Tab;
   fields?: Record<string, string>;
 }
 
@@ -165,7 +111,7 @@ function saveForm() {
   const fields: Record<string, string> = {};
   for (const id of PERSISTED_FIELDS) fields[id] = ($(`#${id}`) as HTMLInputElement | HTMLSelectElement).value;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ tab: activeTab, fields } satisfies SavedForm));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ fields } satisfies SavedForm));
   } catch {
     // storage full or disabled (private mode): the demo still works, it just forgets
   }
@@ -185,7 +131,6 @@ function restoreForm() {
     if (field instanceof HTMLSelectElement && ![...field.options].some((o) => o.value === value)) continue;
     field.value = value;
   }
-  if (saved.tab && saved.tab in tabs) tabs[saved.tab].click();
 }
 
 restoreForm();
@@ -194,7 +139,6 @@ for (const id of PERSISTED_FIELDS) {
   field.addEventListener('input', saveForm);
   field.addEventListener('change', saveForm);
 }
-for (const btn of Object.values(tabs)) btn.addEventListener('click', saveForm);
 
 const isMac = navigator.platform?.toLowerCase().includes('mac') ?? navigator.userAgent.toLowerCase().includes('mac');
 ($('#hotkey-label') as HTMLElement).textContent = isMac ? '⌘K' : 'Ctrl+K';

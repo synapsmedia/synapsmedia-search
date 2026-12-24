@@ -1,6 +1,5 @@
 import type { AdapterEnv, HighlightRanges, LoadMoreResult, SearchAdapter, SearchContext, SearchItem, SearchResponse, SearchSection } from '../../core/types';
 import { fold, matchRanges, trimExcerptToMatch } from '../../core/highlight';
-import { applyUIConfig, type SearchUIConfig } from '../ui-config';
 import { markDotlessI, showDotlessI } from './record';
 
 /**
@@ -15,18 +14,14 @@ import { markDotlessI, showDotlessI } from './record';
  * folders, `{ "indexes": ["a1b2/", "c3d4/"] }`. Whoever builds them can then rebuild one part
  * of a large site, and can put each build in a new folder: only `indexes.json` changes in place.
  *
- * Falls back to Ghost's own search when the index can't be loaded or searched, or when
- * the site's settings say search is off (`null`). The Ghost adapter is downloaded only then.
+ * Falls back to Ghost's own search when the index can't be loaded or searched. The Ghost
+ * adapter is downloaded only then.
  */
 export interface PagefindAdapterOptions {
   /** The folder Pagefind wrote, or the one with `indexes.json`, e.g. `https://example.com/.search/pagefind/`. */
   index: string;
   /** What the records' paths are relative to. */
   siteUrl: string;
-  /** The site's widget settings, if the page already has them. `null`: search is off, use Ghost's. */
-  config?: SearchUIConfig | null;
-  /** Where to fetch the settings when `config` is left out. Without either, or when it fails: the defaults. */
-  configUrl?: string;
   /** Ghost fallback (data-sodo-search / data-key). */
   ghostFallback?: { adminUrl: string; apiKey: string };
 }
@@ -81,7 +76,6 @@ export class PagefindAdapter implements SearchAdapter {
   #index: string;
   #siteUrl: string;
   #ghostFallback?: PagefindAdapterOptions['ghostFallback'];
-  #config: Promise<SearchUIConfig | null | undefined>;
   #pagefind: Promise<PagefindModule>;
   #fallback: SearchAdapter | null = null;
   #ctx: SearchContext | null = null;
@@ -100,8 +94,7 @@ export class PagefindAdapter implements SearchAdapter {
     this.#index = withSlash(options.index);
     this.#siteUrl = withSlash(options.siteUrl);
     this.#ghostFallback = options.ghostFallback;
-    // Both started now, so they run while the dialog itself downloads.
-    this.#config = options.config === undefined ? fetchConfig(options.configUrl) : Promise.resolve(options.config);
+    // Started now, so it runs while the dialog itself downloads.
     this.#pagefind = this.#start();
     this.#pagefind.catch(() => {}); // handled in init()
   }
@@ -129,12 +122,6 @@ export class PagefindAdapter implements SearchAdapter {
 
   async init(ctx: SearchContext): Promise<void> {
     this.#ctx = ctx;
-    const config = await this.#config;
-    if (config) applyUIConfig(ctx.element, config);
-    if (config === null) {
-      await this.#activateFallback(ctx);
-      return;
-    }
     try {
       await this.#pagefind;
     } catch (error) {
@@ -259,19 +246,6 @@ const withSlash = (url: string) => url.replace(/\/*$/, '/');
 /** Results per section before "Show more", so no more text is downloaded than is shown. */
 const pageSize = (ctx: SearchContext): number => (ctx.element as HTMLElement & { pageSize?: number }).pageSize ?? 10;
 
-/** The site's settings, `null` when they say search is off, `undefined` when they can't be had. */
-async function fetchConfig(url: string | undefined): Promise<SearchUIConfig | null | undefined> {
-  if (!url) return undefined;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return undefined;
-    const config: unknown = await res.json();
-    return config === null || typeof config === 'object' ? (config as SearchUIConfig | null) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 interface Excerpt {
   text: string;
   ranges: HighlightRanges;
@@ -336,17 +310,14 @@ function isStray(words: string[], query: string): boolean {
 
 /**
  * For loaders (adapters/pagefind.js). The index is the site's own
- * `<site URL>/.search/pagefind/`, with the site's settings at `<site URL>/.search/config`.
- * `options.index` or the loader's `data-index` (`?index=`) names another index; settings are
- * then fetched only from an `options.configUrl`.
+ * `<site URL>/.search/pagefind/`; `options.index` or the loader's `data-index` (`?index=`)
+ * names another.
  */
 export function createAdapter(options: Partial<PagefindAdapterOptions>, env: AdapterEnv): PagefindAdapter {
   const index = options.index || env.params.index;
   return new PagefindAdapter({
     index: new URL(index || `${env.adminUrl}/.search/pagefind/`, document.baseURI).href,
     siteUrl: options.siteUrl || env.adminUrl,
-    config: options.config,
-    configUrl: options.configUrl ?? (index ? undefined : `${env.adminUrl}/.search/config`),
     ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey } : undefined),
   });
 }
