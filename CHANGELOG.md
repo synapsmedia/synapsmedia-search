@@ -1,3 +1,10 @@
+# [0.4.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* Pagefind ranks title matches first, and finds posts by tag and author ([#10](https://github.com/synapsmedia/synapsmedia-search/issues/10)) ([2b77f8e](https://github.com/synapsmedia/synapsmedia-search/commit/2b77f8e27253d975e02c8aa823c85701fc4fbbb6))
+
 # [0.3.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.2.1...v0.3.0) (2026-12-23)
 
 
