@@ -43,12 +43,6 @@ const paths = [
     budget: 35 * KB,
   },
   {
-    // The Ghost fallback is a separate import(), loaded only when needed: not counted.
-    name: 'first search, Synaps Media adapter + locale',
-    files: new Set(['loader-synapsmedia.js', ...core, 'adapters/synapsmedia.js', 'locales/tr.js']),
-    budget: 25 * KB,
-  },
-  {
     // Not counted: the Ghost fallback, and Pagefind's own files, which come with the index
     // (about 85 KB, most of it WebAssembly, then the pieces of the index a search needs).
     name: 'first search, Pagefind adapter + locale',

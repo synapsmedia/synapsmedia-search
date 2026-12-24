@@ -6,6 +6,8 @@
 //   3. loader.js without an adapter: the page sets one in `sm-search:ready`; its JSON
 //      block and its own labels win over the locale pack; a property set before the
 //      bundle loaded is kept.
+//   4. An adapter of the site's own, named by its URL: its options and what it knows of the
+//      page, its highlights, and the settings it brings, below the page's own.
 //
 //   npm run build && node scripts/smoke-test-loader.mjs
 import { chromium } from 'playwright';
@@ -59,6 +61,25 @@ const server = await startServer({
         };
       });
     </script></body></html>`,
+  '/own-adapter': `${head()}${ghostTag('/dist/loader.js?adapter=/own-adapter.js&page-size=3')}
+    <script type="application/json" data-sm-search-config>{ "options": { "greeting": "Hi" }, "labels": { "cancel": "Kapat" } }</script>
+    </head><body><button data-ghost-search>Search</button></body></html>`,
+  '/own-adapter.js': `export const createAdapter = (options, env) => ({
+    name: 'own',
+    async init({ element }) {
+      element.setSiteSettings({
+        labels: { searchPlaceholder: 'Search the archive', paidMembersOnly: 'For subscribers', cancel: 'Close', untitled: '' },
+        config: { theme: 'light', colors: { light: { bg: '#ffffff' }, dark: { bg: '#112233' } } },
+      });
+    },
+    async search(query) {
+      const title = [options.greeting, env.adminUrl, env.contentApiKey, env.locale, env.params.pageSize].join(' ');
+      return { query, sections: [{ id: 'posts', items: [
+        { id: 'x1', type: 'post', url: '#x', title, visibility: 'paid', highlights: { title: [[0, 2]] } },
+        { id: 'x2', type: 'post', url: '#y', title: '' },
+      ] }] };
+    },
+  });`,
 });
 
 const browser = await chromium.launch();
@@ -83,7 +104,7 @@ try {
     await tab.waitForFunction(() => !!customElements.get('sm-search'));
     await tab.waitForLoadState('networkidle');
     for (const file of ['search.js', 'adapters/ghost.js', 'locales/tr.js']) check(bundles.includes(file), `hovering loads ${file}`, bundles);
-    check(!bundles.some((f) => f.startsWith('adapters/synapsmedia')), 'no other adapter loads', bundles);
+    check(!bundles.some((f) => f.startsWith('adapters/pagefind')), 'no other adapter loads', bundles);
     check(ghost.length === 0, "Ghost's index waits for the dialog to open", ghost);
 
     await tab.click('[data-ghost-search]');
@@ -145,6 +166,29 @@ try {
     check(dialog.cancel === 'Kapat', 'label set in sm-search:ready', dialog.cancel);
     check(dialog.sections.join() === 'Yazılar', 'other strings from the locale pack', dialog.sections);
     check(dialog.theme === 'dark', 'config set before the bundle loaded is kept', dialog.theme);
+    await tab.close();
+  }
+
+  console.log("4. an adapter of the site's own, by URL");
+  {
+    const tab = await newTab();
+    const bundles = trackBundles(tab);
+    await tab.goto(`${server.base}/own-adapter`, { waitUntil: 'networkidle' });
+    await tab.click('[data-ghost-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'foo');
+    await tab.waitForTimeout(500);
+    const dialog = await readDialog(tab);
+    check(!bundles.some((f) => f.startsWith('adapters/')), 'no adapter bundle loads', bundles);
+    check(await tab.evaluate(() => document.querySelector('sm-search').adapter.name) === 'own', "the adapter's name");
+    check(dialog.items[0]?.startsWith(`Hi ${GHOST} ${GHOST_KEY} tr 3`), "its options, and Ghost's tag", dialog.items);
+    check((await tab.evaluate(() => [...document.querySelector('sm-search').shadowRoot.querySelectorAll('mark')].map((n) => n.textContent))).join() === 'Hi', 'its highlights');
+    check(dialog.placeholder === 'Search the archive', "the site's labels beat the locale pack", dialog.placeholder);
+    check(dialog.cancel === 'Kapat', "the page's labels beat the site's", dialog.cancel);
+    check(dialog.badges.join() === 'For subscribers', "badge from the visibility, in the site's words", dialog.badges);
+    check(!!dialog.items[1]?.trim(), 'an empty label keeps the default (untitled)', dialog.items);
+    check(dialog.theme === 'light', "the site's theme", dialog.theme);
+    check(dialog.colors.includes('--sm-search-bg: #ffffff') && dialog.colors.includes('#112233'), "the site's colours, in the shadow root", dialog.colors);
     await tab.close();
   }
 } finally {

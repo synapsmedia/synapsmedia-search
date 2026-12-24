@@ -46,17 +46,6 @@
       padding: 1.25rem;
     }
 
-    .tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
-    .tab-btn {
-      appearance: none;
-      border: 1px solid #e5e7eb;
-      background: #f9fafb;
-      padding: .4rem .9rem;
-      border-radius: 999px;
-      font-size: .85rem;
-      cursor: pointer;
-    }
-    .tab-btn[aria-pressed='true'] { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     .field { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .85rem; }
     .field label { font-size: .8rem; font-weight: 600; color: #374151; }
@@ -193,35 +182,20 @@
 <body>
   <header>
     <h1>synapsmedia-search — live demo</h1>
-    <p>Point it at a real Ghost site's Content API, or a site on Synaps Media's Complete Search, and try the dialog.</p>
+    <p>Point it at a real Ghost site's Content API and try the dialog.</p>
   </header>
 
   <main>
     <section class="panel">
-      <div class="tabs" role="tablist" aria-label="Backend">
-        <button class="tab-btn" id="tab-ghost" role="tab" aria-pressed="true" data-tab="ghost">Ghost Content API</button>
-        <button class="tab-btn" id="tab-synapsmedia" role="tab" aria-pressed="false" data-tab="synapsmedia">Synaps Media</button>
-      </div>
-
-      <div id="panel-synapsmedia" hidden>
-        <div class="row">
-          <div class="field">
-            <label for="sm-api">Search API</label>
-            <input id="sm-api" type="url" placeholder="https://example.com/.search/" autocomplete="off" />
-            <small>The site's URL followed by <code>.search/</code>. Its settings come from <code>config</code> there.</small>
-          </div>
-        </div>
-      </div>
-
       <div id="panel-ghost">
         <div class="row">
           <div class="field">
-            <label for="ghost-url" id="ghost-url-label">Site URL</label>
+            <label for="ghost-url">Site URL</label>
             <input id="ghost-url" type="url" placeholder="https://example.com" autocomplete="off" />
-            <small id="ghost-url-hint">The site's public URL — same value Ghost puts in <code>data-sodo-search</code>.</small>
+            <small>The site's public URL — same value Ghost puts in <code>data-sodo-search</code>.</small>
           </div>
           <div class="field">
-            <label for="ghost-key" id="ghost-key-label">Content API key</label>
+            <label for="ghost-key">Content API key</label>
             <input id="ghost-key" type="text" placeholder="Settings → Integrations → Custom integration" autocomplete="off" />
           </div>
         </div>
@@ -236,7 +210,7 @@
         <div class="field">
           <label for="debounce">Debounce (ms)</label>
           <input id="debounce" type="number" min="0" step="50" placeholder="backend default" />
-          <small>Empty: 0 for Ghost, 200 for Synaps Media.</small>
+          <small>Empty: the adapter's own, 0 for Ghost.</small>
         </div>
         <div class="field">
           <label for="theme">Theme</label>

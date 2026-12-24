@@ -1,8 +1,8 @@
 /**
  * Backend-agnostic data contract for <sm-search>.
  *
- * Any search backend — the built-in Ghost Content API adapter, the Synaps Media
- * adapter, or a theme/site author's own code — produces a SearchResponse from
+ * Any search backend — the built-in Ghost and Pagefind
+ * adapters, or a theme/site author's own code — produces a SearchResponse from
  * a query string. The element only ever renders this shape, and translates
  * what it shows itself: section names come from the section `id`, badges from
  * the item's `visibility`, so adapters carry no UI strings.

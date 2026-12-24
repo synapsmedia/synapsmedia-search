@@ -29,7 +29,7 @@ export interface StartOptions {
   script?: HTMLScriptElement | null;
   /** The adapter when nothing else names one. */
   defaultAdapter?: string | null;
-  /** A bundle in adapters/ ('ghost', 'synapsmedia'), the URL of an adapter module, or null for none. */
+  /** A bundle in adapters/ ('ghost', 'pagefind'), the URL of an adapter module, or null for none. */
   adapter?: string | null;
   /** Options for the adapter's `createAdapter`. */
   options?: Record<string, unknown>;

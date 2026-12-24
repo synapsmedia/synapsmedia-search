@@ -22,7 +22,7 @@ const locales = (await readdir(path.join(root, 'src/locales')))
   .map((file) => file.slice(0, -'.json'.length))
   .sort();
 
-export const ADAPTERS = ['ghost', 'synapsmedia', 'pagefind'];
+export const ADAPTERS = ['ghost', 'pagefind'];
 export const LOADERS = ['loader', ...ADAPTERS.map((name) => `loader-${name}`)];
 
 // ES2022: class private fields stay native instead of WeakMap helpers. Every

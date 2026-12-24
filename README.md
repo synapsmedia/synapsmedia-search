@@ -3,19 +3,18 @@
 `<sm-search>`: a search dialog for Ghost sites. It looks and behaves like Ghost's
 own search (`@tryghost/sodo-search`) out of the box, and you can restyle it with
 CSS custom properties, `::part()` or `<template>`s. Results come from an adapter,
-so the same dialog works with Ghost's own search index, Synaps Media's Complete
-Search, a static [Pagefind](https://pagefind.app) index, or your own backend.
+so the same dialog works with Ghost's own search index, a
+static [Pagefind](https://pagefind.app) index, or your own backend.
 
 It loads in pieces, and only when needed:
 
 | File | What it is |
 |---|---|
 | `loader-ghost.js` | A small classic script (~2.6 KB gzip). It waits for a visitor to reach for search, then loads the rest. Uses Ghost's own search index. |
-| `loader-synapsmedia.js` | The same, for Synaps Media's Complete Search: its search API is the site's own `<site URL>/.search/`. |
 | `loader-pagefind.js` | The same, for a Pagefind index: full-text search from static files. |
 | `loader.js` | The same, without an adapter: the page brings its own. |
 | `search.js` | The dialog, as an ES module. |
-| `adapters/<name>.js` | One ES module per adapter: `ghost`, `synapsmedia`, `pagefind`. |
+| `adapters/<name>.js` | One ES module per adapter: `ghost`, `pagefind`. |
 | `locales/<lang>.js` | One ES module per language: 46 so far. |
 | `labels.json` | Every language's strings in one JSON file, with the built-in English under `en`: for tools that show a site's defaults. |
 | `start.js` | The loader as an ES module. |
@@ -144,7 +143,6 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
-| Synaps Media's search API | `?api=`, JSON `options.api` | the site's `<site URL>/.search/` |
 | Pagefind's index | `?index=`, JSON `options.index` | the site's `<site URL>/.search/pagefind/` |
 
 Attributes on the element win over `config`, and `config` over what an adapter
@@ -214,8 +212,8 @@ open still asks for its files.
 Strings are layered, lowest first:
 1. built-in English;
 2. the locale pack;
-3. the site's own labels, from an adapter (Synaps Media sites set them in their dashboard,
-   with the keys below; an empty value keeps the default);
+3. the site's own labels, from an adapter (see [Writing an adapter](#writing-an-adapter);
+   an empty value keeps the default);
 4. the page's `labels`.
 
 A locale pack that loads late never undoes the page's labels.
@@ -319,6 +317,18 @@ For a loader to create your adapter, publish it as an ES module that exports
 (from Ghost's script tag), the locale, and the loader's other settings. Then
 name its URL as the adapter: `?adapter=https://example.com/my-adapter.js`.
 
+An adapter can bring the site's own settings too, for example ones its owner made in a
+dashboard. They go below what the page itself sets:
+
+```js
+async init({ element }) {
+  element.setSiteSettings({
+    labels: { searchPlaceholder: 'Search the archive' },
+    config: { theme: 'dark', colors: { dark: { bg: '#112233' } } },
+  });
+}
+```
+
 No adapter at all works too. Answer the `sm-search:query` event:
 
 ```js
@@ -335,12 +345,12 @@ prefixed `sm-search:`.
 
 ```bash
 npm install
-npm run dev          # the demo, against a real Ghost site or Synaps Media site
+npm run dev          # the demo, against a real Ghost site
 npm run typecheck
 npm run build        # dist/
 npm run size         # gzip sizes and budgets; fails when over one
 npx playwright install --only-shell chromium
-npm test             # loaders and adapters, built, in a browser; Ghost and APIs mocked
+npm test             # loaders and adapters, built, in a browser; Ghost mocked
 ```
 
 `node scripts/smoke-test.mjs` drives the demo (`npm run dev` first; set
@@ -350,7 +360,7 @@ demo site.
 ```
 src/
   core/        the <sm-search> element, rendering, strings, triggers (no dependencies)
-  adapters/    ghost (FlexSearch over Ghost's search index, like sodo-search), synapsmedia, pagefind
+  adapters/    ghost (FlexSearch over Ghost's search index, like sodo-search), pagefind
   loader/      the loader: settings, takeover, lazy loading
   entries/     what dist/ is built from
   locales/     locale packs
