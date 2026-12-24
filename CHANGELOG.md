@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* remove the Synaps Media adapter and its loader ([#13](https://github.com/synapsmedia/synapsmedia-search/issues/13)) ([ed0f3dc](https://github.com/synapsmedia/synapsmedia-search/commit/ed0f3dce29a323a912c9454143d864f2aa77054e))
+
 # [0.5.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
