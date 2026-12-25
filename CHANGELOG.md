@@ -1,3 +1,10 @@
+# [0.8.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* layouts, and a site owner's design next to the theme's ([#15](https://github.com/synapsmedia/synapsmedia-search/issues/15)) ([88e9f96](https://github.com/synapsmedia/synapsmedia-search/commit/88e9f965b8edcdd3d63f22ff6c9a12e73d581246))
+
 # [0.7.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
