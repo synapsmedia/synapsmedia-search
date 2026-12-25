@@ -45,7 +45,9 @@ different inside a media query.
 | `grid` | Posts as cards with an image, in a wider dialog. Two columns on a phone |
 | `compact` | Titles only, one line each |
 
-You can still adjust a layout with `::part()`.
+Post titles take two lines at most, and end in "…" when they don't fit.
+
+You can still adjust a layout with `::part()`, for example `sm-search::part(item-title) { -webkit-line-clamp: 3; }`.
 
 Some layouts have their own defaults for a few tokens, such as a wider `width` for `grid`. A token you set wins
 over those too.

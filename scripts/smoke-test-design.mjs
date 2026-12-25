@@ -5,7 +5,8 @@
 //   3. Light and dark: a colour for one theme stays out of the other.
 //   4. Images: loaded only by a layout that shows them, resized by Ghost, else the original.
 //   5. The arrow keys keep the selected result in view.
-//   6. docs/theming.md lists every token with its default, and every layout.
+//   6. A long title takes two lines, one in the compact layout.
+//   7. docs/theming.md lists every token with its default, and every layout.
 //
 //   npm run build && node scripts/smoke-test-design.mjs
 import { readFile } from 'node:fs/promises';
@@ -185,7 +186,22 @@ try {
     await tab.close();
   }
 
-  console.log('6. docs/theming.md');
+  console.log('6. long titles');
+  {
+    const { tab } = await open('/plain');
+    for (const [layout, lines] of [['list', 2], ['list-images', 2], ['grid', 2], ['compact', 1]]) {
+      await look(tab, { site: { layout } });
+      const [long, short] = await tab.evaluate(() =>
+        [...document.querySelector('sm-search').shadowRoot.querySelectorAll('[data-part~="item-entry"] [data-part="item-title"]')].slice(0, 2).map((title, i) => {
+          if (i === 0) title.textContent = 'A title that goes on about gardens '.repeat(8);
+          return { lines: Math.round(title.clientHeight / parseFloat(getComputedStyle(title).lineHeight)), cut: title.scrollHeight > title.clientHeight + 1 || title.scrollWidth > title.clientWidth };
+        }));
+      check(long.lines === lines && long.cut && short.lines === 1 && !short.cut, `${layout}: ${lines === 1 ? 'one line' : 'two lines'}`, [long, short]);
+    }
+    await tab.close();
+  }
+
+  console.log('7. docs/theming.md');
   {
     const docs = await readFile(new URL('../docs/theming.md', import.meta.url), 'utf8');
     const { DESIGN_TOKENS, LAYOUTS } = await browser.newPage().then(async (tab) => {

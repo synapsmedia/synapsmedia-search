@@ -377,8 +377,11 @@ export const DIALOG_STYLES = /* css */ `
   }
   a[data-part~='item-entry'] [data-part='item-title'] {
     color: var(--_sms-title-fg);
+    /* Two lines at most, then an ellipsis; sodo shows them all. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     white-space: normal;
-    overflow: visible;
     overflow-wrap: anywhere; /* a long URL or number run must not push out of the dialog / a card */
   }
 
@@ -569,8 +572,8 @@ export const DIALOG_STYLES = /* css */ `
   }
   [data-layout='compact'] a[data-part~='item-entry'] { display: flex; }
   [data-layout='compact'] a[data-part~='item-entry'] [data-part='item-title'] {
+    display: block;
     white-space: nowrap;
-    overflow: hidden;
   }
   [data-layout='compact'] [data-part='badge'] { flex: none; margin: 0; margin-inline-start: ${r(0.8)}; }
   [data-layout='compact'] [data-part='item-excerpt'] { display: none; }
