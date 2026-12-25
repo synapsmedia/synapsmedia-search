@@ -44,20 +44,29 @@ export async function startServer(pages) {
   return { base: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
 
-/** Answers Ghost's search-index endpoints on GHOST; returns the URLs asked for. */
-export async function mockGhost(tab) {
+/**
+ * Answers Ghost's search-index endpoints on GHOST; returns the URLs asked for. `filters` has the
+ * ids of the posts a Content API filter finds, one per page.
+ */
+export async function mockGhost(tab, filters = {}) {
   const requests = [];
   await tab.route(`${GHOST}/**`, (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
-    const kind = url.pathname.match(/search-index\/(posts|authors|tags)\//)?.[1];
-    if (!kind) return route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
-    return route.fulfill({
+    const answer = (body) => route.fulfill({
       status: 200,
       contentType: 'application/json',
       headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ [kind]: GHOST_INDEX[kind] }),
+      body: JSON.stringify(body),
     });
+    const kind = url.pathname.match(/search-index\/(posts|authors|tags)\//)?.[1];
+    if (kind) return answer({ [kind]: GHOST_INDEX[kind] });
+    const ids = url.pathname.endsWith('/content/posts/') ? filters[url.searchParams.get('filter')] : undefined;
+    if (ids) {
+      const page = Number(url.searchParams.get('page'));
+      return answer({ posts: [{ id: ids[page - 1] }], meta: { pagination: { next: page < ids.length ? page + 1 : null } } });
+    }
+    return route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   return requests;
 }
@@ -82,11 +91,11 @@ export const readDialog = (tab) =>
       open: !!el?.hasAttribute('open'),
       theme: el?.getAttribute('theme') ?? null,
       placeholder: root?.querySelector('input')?.getAttribute('placeholder') ?? null,
-      cancel: root?.querySelector('[part="cancel"]')?.textContent ?? null,
-      sections: [...(root?.querySelectorAll('[part~="section-title"]') ?? [])].map((n) => n.textContent),
-      items: [...(root?.querySelectorAll('[part~="item"]') ?? [])].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
-      badges: [...(root?.querySelectorAll('[part="badge"]') ?? [])].map((n) => n.textContent),
-      error: !!root?.querySelector('[part="error"]'),
+      cancel: root?.querySelector('[data-part="cancel"]')?.textContent ?? null,
+      sections: [...(root?.querySelectorAll('[data-part~="section-title"]') ?? [])].map((n) => n.textContent),
+      items: [...(root?.querySelectorAll('[data-part~="item"]') ?? [])].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+      badges: [...(root?.querySelectorAll('[data-part="badge"]') ?? [])].map((n) => n.textContent),
+      error: !!root?.querySelector('[data-part="error"]'),
       colors: root?.querySelectorAll('style')[1]?.textContent ?? '',
     };
   });

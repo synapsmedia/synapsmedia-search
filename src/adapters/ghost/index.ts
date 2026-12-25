@@ -36,6 +36,12 @@ export interface GhostAdapterOptions {
    * index is then never downloaded.
    */
   sections?: GhostSection[];
+  /**
+   * The posts to leave out, as a Ghost filter, e.g. `tag:hash-no-search` for those with the
+   * internal tag `#no-search`. Ghost's search index has no tags, so their ids are asked for
+   * separately. They stay public: this only keeps them out of the results.
+   */
+  exclude?: string;
 }
 
 export type GhostSection = 'authors' | 'tags' | 'posts';
@@ -77,6 +83,7 @@ export class GhostAdapter implements SearchAdapter {
   #apiUrl: string;
   #apiKey: string;
   #sections: Set<GhostSection>;
+  #exclude?: string;
   #postsIndex: any;
   #authorsIndex: any;
   #tagsIndex: any;
@@ -88,6 +95,7 @@ export class GhostAdapter implements SearchAdapter {
     this.#apiUrl = options.adminUrl.replace(/\/+$/, '');
     this.#apiKey = options.apiKey;
     this.#sections = new Set(options.sections ?? ALL_SECTIONS);
+    this.#exclude = options.exclude;
   }
 
   async init(ctx: SearchContext): Promise<void> {
@@ -106,12 +114,13 @@ export class GhostAdapter implements SearchAdapter {
 
   async #populate(signal: AbortSignal): Promise<void> {
     const wanted = (kind: GhostSection) => this.#sections.has(kind);
-    const [posts, authors, tags] = await Promise.all([
+    const [posts, authors, tags, excluded] = await Promise.all([
       wanted('posts') ? this.#fetch<GhostContentPost>('posts', signal) : [],
       wanted('authors') ? this.#fetch<GhostContentAuthor>('authors', signal) : [],
       wanted('tags') ? this.#fetch<GhostContentTag>('tags', signal) : [],
+      wanted('posts') && this.#exclude ? this.#excludedIds(this.#exclude, signal) : new Set<string>(),
     ]);
-    posts.forEach((p) => this.#postsIndex.add(p));
+    posts.filter((p) => !excluded.has(p.id)).forEach((p) => this.#postsIndex.add(p));
     authors.forEach((a) => this.#authorsIndex.add(a));
     tags.forEach((t) => this.#tagsIndex.add(t));
   }
@@ -126,6 +135,24 @@ export class GhostAdapter implements SearchAdapter {
     } catch {
       return [];
     }
+  }
+
+  /** The ids of the posts that match `filter`. Without an answer, those it has: search still works then. */
+  async #excludedIds(filter: string, signal: AbortSignal): Promise<Set<string>> {
+    const ids = new Set<string>();
+    try {
+      for (let page: number | null = 1; page; ) {
+        const params = new URLSearchParams({ key: this.#apiKey, filter, fields: 'id', limit: '100', page: String(page) });
+        const res = await fetch(`${this.#apiUrl}/ghost/api/content/posts/?${params}`, { signal });
+        if (!res.ok) break;
+        const json = (await res.json()) as { posts?: { id: string }[]; meta?: { pagination?: { next?: number | null } } };
+        for (const { id } of json.posts ?? []) ids.add(id);
+        page = json.meta?.pagination?.next ?? null;
+      }
+    } catch {
+      // offline / aborted
+    }
+    return ids;
   }
 
   /**
@@ -227,5 +254,6 @@ function tagToItem(tag: GhostContentTag): SearchItem {
 export function createAdapter(options: Partial<GhostAdapterOptions>, env: AdapterEnv): GhostAdapter {
   const apiKey = options.apiKey || env.contentApiKey;
   if (!apiKey) throw new Error('missing Content API key (data-key on the script tag)');
-  return new GhostAdapter({ ...options, adminUrl: options.adminUrl || env.adminUrl, apiKey });
+  const exclude = options.exclude || env.params.exclude;
+  return new GhostAdapter({ ...options, adminUrl: options.adminUrl || env.adminUrl, apiKey, exclude });
 }

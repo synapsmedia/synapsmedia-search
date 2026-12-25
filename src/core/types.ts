@@ -8,6 +8,8 @@
  * the item's `visibility`, so adapters carry no UI strings.
  */
 
+import type { LAYOUTS } from './dialog-styles';
+
 /** [start, end) character offset pairs into `title` / `excerpt`, marking matched text. */
 export type HighlightRanges = [number, number][];
 
@@ -120,17 +122,27 @@ export interface AdapterModule<Options = Record<string, unknown>> {
 /** Strings by key: the UI's (SynapsMediaSearchLabels) plus adapters' own, as `<adapter>.<key>`. */
 export type Translations = Partial<SynapsMediaSearchLabels> & Record<string, string>;
 
+export type SearchLayout = (typeof LAYOUTS)[number];
+
 /** Element settings besides strings. Attributes on the element win over these. */
 export interface SearchConfig {
   theme?: 'light' | 'dark' | 'auto';
-  /** Design tokens by name without the `--sm-search-` prefix, e.g. `{ bg: '#fff' }`. */
+  /** How results are laid out. Without one, the page's `--sm-search-layout`, or else `list`. */
+  layout?: SearchLayout;
+  /** Design tokens by name without the `--sm-search-` prefix, e.g. `{ radius: '0' }`. */
+  tokens?: Record<string, string>;
+  /** Tokens for one of the two themes only, e.g. `{ light: { bg: '#fff' }, dark: { bg: '#111' } }`. */
   colors?: { light?: Record<string, string>; dark?: Record<string, string> };
   pageSize?: number;
   minQueryLength?: number;
   debounce?: number;
 }
 
-/** What an adapter brings from the site's own settings: below the page's labels and config. */
+/**
+ * What an adapter brings from the site's own settings, e.g. what its owner chose in a dashboard.
+ * How the dialog looks (theme, layout, tokens, colors) wins over the page's; the rest is below
+ * the page's labels and config.
+ */
 export interface SiteSettings {
   labels?: Translations;
   config?: SearchConfig;

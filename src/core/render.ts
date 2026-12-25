@@ -7,9 +7,36 @@ function initial(name: string): string {
   return (name || '?').trim().charAt(0).toUpperCase() || '?';
 }
 
+/**
+ * Names an element: `data-part` for the dialog's own styles and code, and `part`, with which a
+ * page's ::part() rules reach it. The element takes `part` away again when the site's owner
+ * chose the layout (see syncParts).
+ */
+export function setPart(el: Element, part: string): void {
+  el.setAttribute('data-part', part);
+  el.setAttribute('part', part);
+}
+
+/** The same for an element that's in the dialog already, where it may have no `part`. */
+export function replacePart(el: Element, part: string): void {
+  el.setAttribute('data-part', part);
+  if (el.hasAttribute('part')) el.setAttribute('part', part);
+}
+
+/**
+ * Makes `part` and `data-part` agree under `root`: a page's template or renderer only sets
+ * `part`. With `exposed` off, no element keeps a `part`.
+ */
+export function syncParts(root: ParentNode, exposed: boolean): void {
+  root.querySelectorAll('[part], [data-part]').forEach((el) => {
+    setPart(el, el.getAttribute('part') ?? el.getAttribute('data-part')!);
+    if (!exposed) el.removeAttribute('part');
+  });
+}
+
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, part: string | string[], attrs?: Record<string, string>): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
-  el.setAttribute('part', Array.isArray(part) ? part.join(' ') : part);
+  setPart(el, Array.isArray(part) ? part.join(' ') : part);
   if (attrs) for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;
 }
@@ -67,14 +94,29 @@ export function renderItemImage(item: SearchItem): HTMLElement {
 
 export function setItemImage(slot: Element, url: string): void {
   const img = document.createElement('img');
-  img.src = url;
-  img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
-  // A missing file leaves the placeholder showing, not a broken-image icon.
-  img.addEventListener('error', () => img.remove(), { once: true });
+  img.alt = '';
+  const resized = ghostSizes(url);
+  if (resized) {
+    img.sizes = 'auto, 300px';
+    img.srcset = resized;
+  }
+  img.src = url;
+  img.addEventListener('error', () => {
+    // A site that doesn't resize: the original. A missing file leaves the placeholder showing,
+    // not a broken-image icon.
+    if (img.srcset) img.removeAttribute('srcset');
+    else img.remove();
+  });
   slot.replaceChildren(img);
-  slot.setAttribute('part', 'item-image');
+  replacePart(slot, 'item-image');
+}
+
+/** Ghost's smaller versions of an uploaded image, as a `srcset`; the original can be megabytes. */
+function ghostSizes(url: string): string | null {
+  const [, start, file] = url.match(/^(.*\/content\/images\/)(\d{4}\/.+\.(?:jpe?g|png|webp))$/i) ?? [];
+  return file ? [300, 600].map((width) => `${start}size/w${width}/${file} ${width}w`).join(', ') : null;
 }
 
 /** Default renderer for authors: avatar (or initial) + name. */
