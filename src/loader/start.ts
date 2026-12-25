@@ -85,6 +85,7 @@ const number = (value: string | undefined) => (value === undefined || value === 
 function settingsFromParams(params: Record<string, string>): Settings {
   const config: SearchConfig = {};
   if (params.theme) config.theme = params.theme as SearchConfig['theme'];
+  if (params.layout) config.layout = params.layout as SearchConfig['layout'];
   if (params.debounce) config.debounce = number(params.debounce);
   if (params.pageSize) config.pageSize = number(params.pageSize);
   if (params.minQueryLength) config.minQueryLength = number(params.minQueryLength);

@@ -3,6 +3,7 @@ import type {
   SearchConfig,
   SearchContext,
   SearchItem,
+  SearchLayout,
   SearchResponse,
   SearchSection,
   SiteSettings,
@@ -10,9 +11,9 @@ import type {
   Translations,
 } from './types';
 import { cleanStrings, DEFAULT_LABELS, dirForLocale } from './i18n';
-import { DIALOG_STYLES } from './dialog-styles';
+import { DIALOG_STYLES, LAYOUTS } from './dialog-styles';
 import { lockBodyScroll, unlockBodyScroll } from './scroll-lock';
-import { defaultRendererFor, setItemImage, type ItemRenderer } from './render';
+import { defaultRendererFor, replacePart, setItemImage, setPart, syncParts, type ItemRenderer } from './render';
 import { findTemplate, renderFromTemplate } from './templates';
 
 /** Sections every adapter shares, named by the element in the visitor's language. */
@@ -51,6 +52,10 @@ function emit<T>(el: HTMLElement, name: string, detail: T, cancelable = false): 
  * then attributes. Each layer is kept apart, so a locale pack that loads late
  * never undoes the page's labels.
  *
+ * The look is the other way round: what the site's owner chose (`setSiteSettings`)
+ * wins over the page, value by value, and everything else is the page's. See
+ * docs/theming.md.
+ *
  * The element doesn't listen for search buttons itself: a loader does, or
  * `bindTriggers(element)` (core/triggers.ts).
  */
@@ -69,7 +74,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #fieldEl!: HTMLElement;
   #footerSlot!: HTMLElement;
   #boxEl!: HTMLElement;
-  #colorsStyle!: HTMLStyleElement;
+  #tokensStyle!: HTMLStyleElement;
 
   #adapter: SearchAdapter | null = null;
   #adapterInitPromise: Promise<void> | null = null;
@@ -82,6 +87,8 @@ export class SynapsMediaSearchElement extends HTMLElement {
   /** The `theme` attribute as the page set it; null when the element reflects a config theme. */
   #pageTheme: string | null = null;
   #reflectingTheme = false;
+  /** The site's owner chose the layout: the page's ::part() rules, templates and renderers don't apply. */
+  #ownerLayout = false;
   #renderers: Partial<Record<string, ItemRenderer>> = {};
 
   #query = '';
@@ -148,7 +155,9 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
   /** Settings besides strings, merged into what's set (`null` removes one). Attributes win over these. */
   get config(): SearchConfig {
-    return { ...this.#siteConfig, ...this.#pageConfig };
+    const config = { ...this.#siteConfig, ...this.#pageConfig };
+    for (const key of LOOK_KEYS) if (this.#siteConfig[key]) (config as Record<string, unknown>)[key] = this.#siteConfig[key];
+    return config;
   }
   set config(value: Partial<Record<keyof SearchConfig, unknown>> | null) {
     this.#pageConfig = mergeConfig(this.#pageConfig, value);
@@ -156,8 +165,9 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   /**
-   * For adapters: the site's own settings (from its backend), below the page's
-   * `labels` and `config`. Replaces what an adapter set before.
+   * For adapters: the site's own settings, e.g. what its owner chose in a dashboard. Its
+   * theme, layout, tokens and colours win over the page's: pass only what was really chosen.
+   * The rest is below the page's `labels` and `config`. Replaces what an adapter set before.
    */
   setSiteSettings(settings: SiteSettings | null): void {
     this.#siteLabels = cleanStrings(settings?.labels);
@@ -260,15 +270,14 @@ export class SynapsMediaSearchElement extends HTMLElement {
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
     if (name === 'theme' && !this.#reflectingTheme) this.#pageTheme = newValue;
     if (oldValue === newValue) return;
-    if (name === 'open') {
+    if (name === 'theme' && !this.#reflectingTheme) this.#applyConfig();
+    else if (name === 'open') {
       if (newValue !== null) this.#onOpen();
       else this.#onClose();
     } else if (name === 'placeholder') {
       this.#input.placeholder = newValue || this.#labels.searchPlaceholder;
     } else if (name === 'locale') {
       this.#dialog.setAttribute('dir', this.dir);
-    } else if (name === 'theme' && newValue === null && !this.#reflectingTheme) {
-      this.#applyConfig();
     }
   }
 
@@ -278,12 +287,13 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = DIALOG_STYLES;
     this.#root.appendChild(style);
-    // Colours from `config.colors`, as :host rules: a page's own `sm-search { --sm-search-… }` still wins.
-    this.#colorsStyle = document.createElement('style');
-    this.#root.appendChild(this.#colorsStyle);
+    // Tokens from the settings (#applyConfig), after the styles above.
+    this.#tokensStyle = document.createElement('style');
+    this.#root.appendChild(this.#tokensStyle);
 
     const dialog = document.createElement('dialog');
-    dialog.setAttribute('part', 'dialog');
+    dialog.id = 'dialog';
+    setPart(dialog, 'dialog');
     dialog.addEventListener('cancel', (e) => {
       // native Esc handling on <dialog> — let close() run the cancelable event pipeline instead
       e.preventDefault();
@@ -302,7 +312,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
     const box = document.createElement('div');
     box.className = 'sms-box';
-    box.setAttribute('part', 'box');
+    setPart(box, 'box');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-label', this.#labels.searchPlaceholder);
@@ -311,7 +321,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     // header / field
     const field = document.createElement('form');
     field.className = 'sms-field';
-    field.setAttribute('part', 'header');
+    setPart(field, 'header');
     field.addEventListener('submit', (e) => e.preventDefault());
     this.#fieldEl = field;
 
@@ -321,13 +331,13 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const iconSlot = document.createElement('slot');
     iconSlot.name = 'icon';
     iconSlot.innerHTML = searchIconSvg();
-    iconSlot.setAttribute('part', 'icon');
+    setPart(iconSlot, 'icon');
     iconSlot.setAttribute('aria-hidden', 'true');
     lead.appendChild(iconSlot);
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.setAttribute('part', 'clear');
+    setPart(clearBtn, 'clear');
     clearBtn.hidden = true;
     clearBtn.innerHTML = clearIconSvg();
     clearBtn.setAttribute('aria-label', this.#labels.clearSearch);
@@ -341,7 +351,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     field.appendChild(lead);
 
     const input = document.createElement('input');
-    input.setAttribute('part', 'input');
+    setPart(input, 'input');
     input.type = 'search';
     input.autocomplete = 'off';
     input.spellcheck = false;
@@ -355,7 +365,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     field.appendChild(input);
 
     const spinner = document.createElement('span');
-    spinner.setAttribute('part', 'spinner');
+    setPart(spinner, 'spinner');
     spinner.hidden = true;
     spinner.setAttribute('aria-hidden', 'true');
     spinner.innerHTML = spinnerSvg();
@@ -364,7 +374,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
-    cancelBtn.setAttribute('part', 'cancel');
+    setPart(cancelBtn, 'cancel');
     cancelBtn.textContent = this.#labels.cancel;
     this.#cancelBtn = cancelBtn;
     cancelBtn.addEventListener('click', () => this.close());
@@ -379,7 +389,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     // results
     const results = document.createElement('div');
     results.id = 'results';
-    results.setAttribute('part', 'results');
+    setPart(results, 'results');
     results.setAttribute('role', 'listbox');
     results.setAttribute('aria-label', this.#labels.results);
     results.addEventListener('click', (e) => this.#onResultsClick(e));
@@ -392,7 +402,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
     const footerSlot = document.createElement('slot');
     footerSlot.name = 'footer';
-    footerSlot.setAttribute('part', 'footer');
+    setPart(footerSlot, 'footer');
     footerSlot.hidden = true;
     this.#footerSlot = footerSlot;
     box.appendChild(footerSlot);
@@ -420,31 +430,52 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (this.#lastResponse) this.#render();
   }
 
-  /** The theme (unless the page set the attribute) and the colours. */
+  /** Theme, tokens and layout. */
   #applyConfig() {
-    const config = this.config;
-    if (this.#pageTheme === null) {
-      const theme = config.theme === 'dark' || config.theme === 'auto' || config.theme === 'light' ? config.theme : null;
-      if (this.getAttribute('theme') !== theme) {
-        this.#reflectingTheme = true;
-        if (theme) this.setAttribute('theme', theme);
-        else this.removeAttribute('theme');
-        this.#reflectingTheme = false;
-      }
+    const page = this.#pageConfig;
+    const site = this.#siteConfig;
+    const theme = themeOf(site.theme) ?? this.#pageTheme ?? themeOf(page.theme) ?? null;
+    if (this.getAttribute('theme') !== theme) {
+      this.#reflectingTheme = true;
+      if (theme) this.setAttribute('theme', theme);
+      else this.removeAttribute('theme');
+      this.#reflectingTheme = false;
     }
-    // The site's palette first, the page's after it: equal specificity, so the page's wins.
-    const light = { ...this.#siteConfig.colors?.light, ...this.#pageConfig.colors?.light };
-    const dark = { ...this.#siteConfig.colors?.dark, ...this.#pageConfig.colors?.dark };
-    this.#colorsStyle.textContent = [
-      rule(':host', light),
-      rule(":host([theme='dark'])", dark),
-      Object.keys(dark).length ? `@media (prefers-color-scheme: dark) { ${rule(":host([theme='auto'])", dark)} }` : '',
+
+    // The page's as public tokens on the host, where its own `sm-search { --sm-search-… }` still
+    // wins. The owner's on the private copies, which no page sets (see dialog-styles.ts).
+    this.#tokensStyle.textContent = [
+      tokenRules(page, '', (name, value) => `--sm-search-${name}: ${value};`),
+      tokenRules(site, ' #dialog', (name, value) => `--_sms-${name}: ${value};`),
+      // ::backdrop has no private copies (see dialog-styles.ts): the properties themselves.
+      tokenRules(site, ' #dialog::backdrop', (name, value) =>
+        name === 'backdrop' ? `background: ${value};` : name === 'backdrop-filter' ? `-webkit-${name}: ${value}; ${name}: ${value};` : ''),
     ].join('\n');
+
+    this.#applyLayout();
+  }
+
+  /**
+   * The owner's layout, else the page's: `config.layout`, or `--sm-search-layout` in its CSS,
+   * which is why this runs again whenever the dialog opens. The owner's comes without `part`
+   * attributes: the page's ::part() rules were written for another layout.
+   */
+  #applyLayout() {
+    const css = this.isConnected ? getComputedStyle(this).getPropertyValue('--sm-search-layout') : '';
+    const owner = layoutOf(this.#siteConfig.layout);
+    const layout = owner ?? layoutOf(this.#pageConfig.layout) ?? layoutOf(css) ?? 'list';
+    if (layout === this.#dialog.dataset.layout && !!owner === this.#ownerLayout) return;
+
+    this.#dialog.dataset.layout = layout;
+    this.#ownerLayout = !!owner;
+    syncParts(this.#root, !owner);
+    if (this.#lastResponse) this.#render(); // templates and renderers, and images the layout shows
   }
 
   // ---- open/close ---------------------------------------------------
 
   #onOpen() {
+    this.#applyLayout();
     this.#dialog.setAttribute('dir', this.dir);
     if (!this.#dialog.open) this.#dialog.showModal();
     lockBodyScroll();
@@ -603,6 +634,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
       this.#renderSection(section);
     }
 
+    syncParts(this.#resultsEl, !this.#ownerLayout);
     this.#selectedId = this.#flat[0]?.item.id ?? null;
     this.#updateSelectionStyles();
     this.#resolveVisibleImages();
@@ -613,7 +645,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const adapter = this.#adapter;
     if (!adapter?.resolveImages) return;
     const slots = new Map<string, Element>();
-    this.#resultsEl.querySelectorAll('[part~="item-image-empty"]').forEach((slot) => {
+    this.#resultsEl.querySelectorAll('[data-part~="item-image-empty"]').forEach((slot) => {
       const id = (slot.closest('[data-item-id]') as HTMLElement | null)?.dataset.itemId;
       if (id && slot.getClientRects().length > 0) slots.set(id, slot); // no rects = display:none
     });
@@ -640,13 +672,13 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
     const sectionEl = document.createElement('div');
     // `section` for every section, plus `section-<id>` so a theme can style just one (e.g. a posts grid).
-    sectionEl.setAttribute('part', `section section-${section.id.replace(/[^\w-]/g, '-')}`);
+    setPart(sectionEl, `section section-${section.id.replace(/[^\w-]/g, '-')}`);
     sectionEl.dataset.sectionId = section.id;
 
     const label = section.label ?? (SECTION_LABELS[section.id] ? this.#labels[SECTION_LABELS[section.id]] : undefined);
     if (label) {
       const title = document.createElement('p');
-      title.setAttribute('part', 'section-title');
+      setPart(title, 'section-title');
       title.textContent = label;
       sectionEl.appendChild(title);
     }
@@ -670,7 +702,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (canPageLocally || canLoadMoreRemote) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.setAttribute('part', 'show-more');
+      setPart(btn, 'show-more');
       btn.textContent = this.#labels.showMoreResults;
       btn.addEventListener('click', () => this.#loadMore(section.id));
       sectionEl.appendChild(btn);
@@ -680,11 +712,13 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #renderItem(item: SearchItem, _position: number): Node {
-    const custom = this.#renderers[item.type];
-    if (custom) return custom(item, this.#query, this.#labels);
+    if (!this.#ownerLayout) {
+      const custom = this.#renderers[item.type];
+      if (custom) return custom(item, this.#query, this.#labels);
 
-    const template = findTemplate(this, item.type);
-    if (template) return renderFromTemplate(template, item, this.#query, this.#labels);
+      const template = findTemplate(this, item.type);
+      if (template) return renderFromTemplate(template, item, this.#query, this.#labels);
+    }
 
     return defaultRendererFor(item.type)(item, this.#query, this.#labels);
   }
@@ -699,10 +733,11 @@ export class SynapsMediaSearchElement extends HTMLElement {
     slot.className = 'sms-empty';
     slot.setAttribute('role', 'status');
     const fallback = document.createElement('p');
-    fallback.setAttribute('part', 'empty');
+    setPart(fallback, 'empty');
     fallback.textContent = this.#labels.noResults;
     slot.appendChild(fallback);
     this.#resultsEl.appendChild(slot);
+    syncParts(this.#resultsEl, !this.#ownerLayout);
   }
 
   #renderError() {
@@ -710,9 +745,10 @@ export class SynapsMediaSearchElement extends HTMLElement {
     this.#flat = [];
     this.#selectedId = null;
     const el = document.createElement('p');
-    el.setAttribute('part', 'error');
+    setPart(el, 'error');
     el.textContent = this.#labels.error;
     this.#resultsEl.appendChild(el);
+    syncParts(this.#resultsEl, !this.#ownerLayout);
   }
 
   async #loadMore(sectionId: string) {
@@ -756,12 +792,12 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #updateSelectionStyles() {
-    this.#resultsEl.querySelectorAll('[part~="item"]').forEach((el) => {
+    this.#resultsEl.querySelectorAll('[data-part~="item"]').forEach((el) => {
       const isSelected = (el as HTMLElement).dataset.itemId === this.#selectedId;
       el.toggleAttribute('data-selected', isSelected);
-      const parts = (el.getAttribute('part') || '').split(' ').filter((p) => p !== 'item-selected');
+      const parts = el.getAttribute('data-part')!.split(' ').filter((p) => p !== 'item-selected');
       if (isSelected) parts.push('item-selected');
-      el.setAttribute('part', parts.join(' '));
+      replacePart(el, parts.join(' '));
       if (isSelected) el.setAttribute('aria-selected', 'true');
       else el.removeAttribute('aria-selected');
     });
@@ -776,7 +812,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #onResultsHover(e: MouseEvent) {
-    const el = (e.target as Element | null)?.closest('[part~="item"]') as HTMLElement | null;
+    const el = (e.target as Element | null)?.closest('[data-part~="item"]') as HTMLElement | null;
     const id = el?.dataset.itemId;
     if (!id || id === this.#selectedId) return;
     this.#selectedId = id;
@@ -784,7 +820,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #onResultsClick(e: MouseEvent) {
-    const anchor = (e.target as Element | null)?.closest('[part~="item"]') as HTMLElement | null;
+    const anchor = (e.target as Element | null)?.closest('[data-part~="item"]') as HTMLElement | null;
     if (!anchor) return;
     const found = this.#flat.find((f) => f.item.id === anchor.dataset.itemId);
     if (!found) return;
@@ -827,7 +863,13 @@ function positive(value: unknown): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-const CONFIG_KEYS: readonly (keyof SearchConfig)[] = ['theme', 'colors', 'pageSize', 'minQueryLength', 'debounce'];
+/** The settings in which the site's owner wins over the page. */
+const LOOK_KEYS = ['theme', 'layout', 'tokens', 'colors'] as const;
+
+const themeOf = (value: unknown) => (['light', 'dark', 'auto'] as const).find((name) => name === value);
+const layoutOf = (value: unknown): SearchLayout | undefined => LAYOUTS.find((name) => name === String(value ?? '').trim());
+
+const CONFIG_KEYS: readonly (keyof SearchConfig)[] = [...LOOK_KEYS, 'pageSize', 'minQueryLength', 'debounce'];
 
 /** `base` with `value`'s known keys over it; null or undefined removes a key. */
 function mergeConfig(base: SearchConfig, value: Partial<Record<keyof SearchConfig, unknown>> | null): SearchConfig {
@@ -843,12 +885,26 @@ function mergeConfig(base: SearchConfig, value: Partial<Record<keyof SearchConfi
 const TOKEN_NAME = /^[a-z0-9-]+$/;
 const UNSAFE_VALUE = /[;{}<>\\]/;
 
-/** `selector { --sm-search-<name>: value; … }`, with names and values that can't break out of the rule. */
-function rule(selector: string, tokens: Record<string, string>): string {
-  const declarations = Object.entries(tokens)
-    .filter(([name, value]) => TOKEN_NAME.test(name) && typeof value === 'string' && value && !UNSAFE_VALUE.test(value))
-    .map(([name, value]) => `--sm-search-${name}: ${value};`);
-  return declarations.length ? `${selector} { ${declarations.join(' ')} }` : '';
+/**
+ * CSS for `config`'s tokens, and for its colours while their theme is the one showing.
+ * Names and values that could break out of a rule are left out.
+ */
+function tokenRules(config: SearchConfig, target: string, declaration: (name: string, value: string) => string): string {
+  const rule = (host: string, tokens: Record<string, string> = {}) => {
+    const body = Object.entries(tokens)
+      .filter(([name, value]) => TOKEN_NAME.test(name) && typeof value === 'string' && value && !UNSAFE_VALUE.test(value))
+      .map(([name, value]) => declaration(name, value))
+      .join(' ');
+    return body.trim() && `${host}${target} { ${body} }`;
+  };
+  const { tokens, colors: { light, dark } = {} } = config;
+  return [
+    rule(':host', tokens),
+    rule(":host(:not([theme='dark'], [theme='auto']))", light),
+    `@media not (prefers-color-scheme: dark) { ${rule(":host([theme='auto'])", light)} }`,
+    rule(":host([theme='dark'])", dark),
+    `@media (prefers-color-scheme: dark) { ${rule(":host([theme='auto'])", dark)} }`,
+  ].join('\n');
 }
 
 function spinnerSvg(): string {

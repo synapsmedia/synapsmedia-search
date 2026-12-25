@@ -11,7 +11,13 @@
  *
  *   --_sms-bg: var(--sm-search-bg, #ffffff);
  *
- * and every rule below only uses the private copies.
+ * and every rule below only uses the private copies. A value the site's owner
+ * chose is set on the private copy itself (see #applyConfig in element.ts), so it
+ * wins wherever the page set the public one.
+ *
+ * The rules find their elements by `data-part`, not by `part`: with a layout the
+ * owner chose, the elements have no `part`, and a page's ::part() rules, written
+ * for another layout, don't reach them.
  *
  * Sizing: sodo renders inside an iframe whose <html> is `font-size: 62.5%`,
  * so its rems are 10px. In a shadow root `rem` follows the host page, so we
@@ -44,8 +50,8 @@ const TOKENS: readonly Token[] = [
   ['avatar-bg', '#d4d4d4', '#404040'],           // neutral-300: behind author images
   ['avatar-fallback-bg', '#e5e5e5', '#2e2e2e'],  // neutral-200: initial-letter avatar
   ['image-bg', '#f5f5f5', '#262626'],            // post image placeholder (no image / still loading)
-  ['highlight-bg', 'transparent'],
-  ['highlight-fg', 'inherit'],                   // excerpt matches keep the excerpt color
+  ['highlight-bg', 'rgba(250, 204, 21, .3)'],    // not in sodo: see-through, so it suits any background
+  ['highlight-fg', 'var(--_sms-fg)'],
   ['title-highlight-fg', 'var(--_sms-fg)'],
   ['highlight-weight', '700'],
   ['badge-bg', '#f5f5f5', '#262626'],            // not in sodo: members-only badges
@@ -109,13 +115,19 @@ function declarations(dark: boolean): string {
     .join('\n    ');
 }
 
+/**
+ * The built-in layouts. `list` is sodo's. A page picks one with `--sm-search-layout`
+ * or `config.layout`, the site's owner with setSiteSettings().
+ */
+export const LAYOUTS = ['list', 'list-images', 'grid', 'compact'] as const;
+
 /** Every public token with its default, e.g. for docs: [['bg', '#ffffff', '#1c1c1c'], …]. */
 export const DESIGN_TOKENS = TOKENS;
 
 export const DIALOG_STYLES = /* css */ `
   *, ::before, ::after { box-sizing: border-box; }
 
-  dialog[part='dialog'] {
+  dialog[data-part='dialog'] {
     ${declarations(false)}
     color-scheme: light;
 
@@ -147,18 +159,18 @@ export const DIALOG_STYLES = /* css */ `
 
   /* sodo has no dark mode: this is ours, opt-in with theme="dark" or theme="auto".
      It only changes the fallbacks: a token the page sets wins in both themes. */
-  :host([theme='dark']) dialog[part='dialog'] {
+  :host([theme='dark']) dialog[data-part='dialog'] {
     ${declarations(true)}
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
-    :host([theme='auto']) dialog[part='dialog'] {
+    :host([theme='auto']) dialog[data-part='dialog'] {
       ${declarations(true)}
       color-scheme: dark;
     }
   }
 
-  dialog[part='dialog']::backdrop {
+  dialog[data-part='dialog']::backdrop {
     background: var(--sm-search-backdrop, ${BACKDROP});
     -webkit-backdrop-filter: var(--sm-search-backdrop-filter, ${BACKDROP_FILTER});
     backdrop-filter: var(--sm-search-backdrop-filter, ${BACKDROP_FILTER});
@@ -174,7 +186,7 @@ export const DIALOG_STYLES = /* css */ `
     overflow-y: auto;
   }
 
-  .sms-box[part='box'] {
+  .sms-box[data-part='box'] {
     --_sms-px: var(--_sms-mobile-padding-x);
     position: relative;
     width: 100%;
@@ -185,7 +197,7 @@ export const DIALOG_STYLES = /* css */ `
     animation: sms-popup var(--_sms-duration) ease;
   }
   @media (min-width: 640px) {
-    .sms-box[part='box'] {
+    .sms-box[data-part='box'] {
       --_sms-px: var(--_sms-padding-x);
       max-width: var(--_sms-width);
     }
@@ -193,7 +205,7 @@ export const DIALOG_STYLES = /* css */ `
 
   /* ---- header ---- */
 
-  .sms-field[part='header'] {
+  .sms-field[data-part='header'] {
     position: relative;
     z-index: 10;
     display: flex;
@@ -203,7 +215,7 @@ export const DIALOG_STYLES = /* css */ `
     background: var(--_sms-bg);
     border-radius: var(--_sms-radius);
   }
-  .sms-field.has-value[part='header'] {
+  .sms-field.has-value[data-part='header'] {
     border-radius: var(--_sms-radius) var(--_sms-radius) 0 0;
     box-shadow: var(--_sms-header-shadow);
   }
@@ -218,19 +230,19 @@ export const DIALOG_STYLES = /* css */ `
     margin-inline-end: var(--_sms-gap);
     color: var(--_sms-fg);
   }
-  .sms-field.has-value [part='icon'] { display: none; }
+  .sms-field.has-value [data-part='icon'] { display: none; }
 
-  [part='icon'] {
+  [data-part='icon'] {
     display: flex;
     color: var(--_sms-fg);
   }
-  [part='icon'] svg {
+  [data-part='icon'] svg {
     display: block;
     width: var(--_sms-icon-size);
     height: var(--_sms-icon-size);
   }
 
-  input[part='input'] {
+  input[data-part='input'] {
     flex: 1 1 auto;
     min-width: 0;
     /* sodo stretches the input over the header's padding so the whole bar is clickable */
@@ -252,12 +264,12 @@ export const DIALOG_STYLES = /* css */ `
     -webkit-appearance: none;
     appearance: none;
   }
-  input[part='input']::-webkit-search-cancel-button,
-  input[part='input']::-webkit-search-decoration { -webkit-appearance: none; display: none; }
-  input[part='input']::placeholder { color: var(--_sms-placeholder); opacity: 1; }
+  input[data-part='input']::-webkit-search-cancel-button,
+  input[data-part='input']::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+  input[data-part='input']::placeholder { color: var(--_sms-placeholder); opacity: 1; }
 
-  button[part='clear'],
-  button[part='cancel'] {
+  button[data-part='clear'],
+  button[data-part='cancel'] {
     margin: 0;
     padding: 0;
     border: none;
@@ -268,61 +280,61 @@ export const DIALOG_STYLES = /* css */ `
     appearance: none;
   }
 
-  button[part='clear'] {
+  button[data-part='clear'] {
     display: flex;
     margin-bottom: -1px;
     color: var(--_sms-fg);
   }
-  button[part='clear']:hover { color: var(--_sms-secondary); }
-  button[part='clear'] svg {
+  button[data-part='clear']:hover { color: var(--_sms-secondary); }
+  button[data-part='clear'] svg {
     display: block;
     width: var(--_sms-clear-icon-size);
     height: var(--_sms-clear-icon-size);
   }
 
-  button[part='cancel'] {
+  button[data-part='cancel'] {
     flex: none;
     margin-inline-start: var(--_sms-gap);
     font-size: var(--_sms-small-font-size);
     color: var(--_sms-secondary);
   }
   @media (min-width: 640px) {
-    button[part='cancel'] { display: none; }
+    button[data-part='cancel'] { display: none; }
   }
 
-  [part='spinner'] {
+  [data-part='spinner'] {
     flex: none;
     display: flex;
     width: var(--_sms-icon-size);
     height: var(--_sms-icon-size);
   }
-  [part='spinner'] svg {
+  [data-part='spinner'] svg {
     display: block;
     width: 100%;
     height: 100%;
     animation: sms-spin .5s linear infinite;
   }
-  [part='spinner'] .track { fill: var(--_sms-spinner-track); }
-  [part='spinner'] .arc { fill: var(--_sms-spinner-fg); }
+  [data-part='spinner'] .track { fill: var(--_sms-spinner-track); }
+  [data-part='spinner'] .arc { fill: var(--_sms-spinner-fg); }
 
   /* ---- results ---- */
 
-  [part='results'] {
+  [data-part='results'] {
     max-height: var(--_sms-mobile-max-height);
     margin-top: -1px;
     overflow-y: auto;
   }
-  [part='results']:empty { display: none; }
+  [data-part='results']:empty { display: none; }
   @media (min-width: 640px) {
-    [part='results'] { max-height: var(--_sms-max-height); }
+    [data-part='results'] { max-height: var(--_sms-max-height); }
   }
 
-  [part~='section'] {
+  [data-part~='section'] {
     padding: var(--_sms-section-padding-y) var(--_sms-px);
     border-top: 1px solid var(--_sms-border);
   }
 
-  [part='section-title'] {
+  [data-part='section-title'] {
     margin: 0 0 ${r(0.4)};
     font-size: var(--_sms-section-title-font-size);
     font-weight: var(--_sms-section-title-weight);
@@ -331,7 +343,7 @@ export const DIALOG_STYLES = /* css */ `
     color: var(--_sms-muted);
   }
 
-  a[part~='item'] {
+  a[data-part~='item'] {
     display: flex;
     align-items: center;
     margin: 0 calc(-1 * var(--_sms-px));
@@ -341,17 +353,17 @@ export const DIALOG_STYLES = /* css */ `
     cursor: pointer;
     outline: none;
   }
-  a[part~='item-entry'] { display: block; }
-  a[part~='item-author'] {
+  a[data-part~='item-entry'] { display: block; }
+  a[data-part~='item-author'] {
     padding-top: var(--_sms-author-padding-y);
     padding-bottom: var(--_sms-author-padding-y);
   }
 
-  a[part~='item'][part~='item-selected'] {
+  a[data-part~='item'][data-part~='item-selected'] {
     background: var(--_sms-selected-bg);
   }
 
-  [part='item-title'] {
+  [data-part='item-title'] {
     flex: 0 1 auto;
     min-width: 0;
     margin: 0;
@@ -363,14 +375,14 @@ export const DIALOG_STYLES = /* css */ `
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  a[part~='item-entry'] [part='item-title'] {
+  a[data-part~='item-entry'] [data-part='item-title'] {
     color: var(--_sms-title-fg);
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere; /* a long URL or number run must not push out of the dialog / a card */
   }
 
-  [part='item-excerpt'] {
+  [data-part='item-excerpt'] {
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere; /* for layouts that let it wrap (white-space: normal) */
@@ -382,18 +394,18 @@ export const DIALOG_STYLES = /* css */ `
     text-overflow: ellipsis;
   }
 
-  mark[part='mark'] {
+  mark[data-part='mark'] {
     background: var(--_sms-highlight-bg);
     color: var(--_sms-highlight-fg);
     font-weight: var(--_sms-highlight-weight);
   }
-  [part='item-title'] mark[part='mark'] {
+  [data-part='item-title'] mark[data-part='mark'] {
     color: var(--_sms-title-highlight-fg);
   }
 
   /* Post image slot: sodo shows none, so hidden. A theme turns it on with
-     sm-search::part(item-image) { display: block } (see the demo's grid style). */
-  [part~='item-image'] {
+     sm-search::part(item-image) { display: block }, the layouts below too. */
+  [data-part~='item-image'] {
     display: none;
     width: 100%;
     aspect-ratio: var(--_sms-image-aspect-ratio);
@@ -401,27 +413,27 @@ export const DIALOG_STYLES = /* css */ `
     border-radius: var(--_sms-image-radius);
     background: var(--_sms-image-bg);
   }
-  [part~='item-image'] img {
+  [data-part~='item-image'] img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
 
-  [part='avatar'],
-  [part='avatar-fallback'] {
+  [data-part='avatar'],
+  [data-part='avatar-fallback'] {
     flex: none;
     width: var(--_sms-avatar-size);
     height: var(--_sms-avatar-size);
     margin-inline-end: ${r(0.8)};
     border-radius: 9999px;
   }
-  [part='avatar'] {
+  [data-part='avatar'] {
     display: block;
     object-fit: cover;
     background: var(--_sms-avatar-bg);
   }
-  [part='avatar-fallback'] {
+  [data-part='avatar-fallback'] {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -430,7 +442,7 @@ export const DIALOG_STYLES = /* css */ `
     font-weight: 700;
   }
 
-  [part='tag-prefix'] {
+  [data-part='tag-prefix'] {
     flex: none;
     margin-inline-end: ${r(0.8)};
     font-size: var(--_sms-small-font-size);
@@ -438,7 +450,7 @@ export const DIALOG_STYLES = /* css */ `
     color: var(--_sms-muted);
   }
 
-  [part='item-count'] {
+  [data-part='item-count'] {
     flex: none;
     margin-inline-start: auto;
     padding-inline-start: var(--_sms-gap);
@@ -446,7 +458,7 @@ export const DIALOG_STYLES = /* css */ `
     color: var(--_sms-muted);
   }
 
-  [part='badge'] {
+  [data-part='badge'] {
     display: inline-block;
     margin: ${r(0.4)} 0 ${r(0.2)};
     padding: 1px ${r(0.8)};
@@ -457,7 +469,7 @@ export const DIALOG_STYLES = /* css */ `
     color: var(--_sms-badge-fg);
   }
 
-  [part='show-more'] {
+  [data-part='show-more'] {
     display: block;
     width: 100%;
     margin: ${r(1.2)} 0;
@@ -473,28 +485,113 @@ export const DIALOG_STYLES = /* css */ `
     -webkit-appearance: none;
     appearance: none;
   }
-  [part='show-more']:hover {
+  [data-part='show-more']:hover {
     border-color: var(--_sms-border-hover);
     color: var(--_sms-button-hover-fg);
   }
 
+  /* ---- layouts; the default, list, is everything above ---- */
+
+  dialog[data-layout='list-images'] {
+    --_sms-image-aspect-ratio: var(--sm-search-image-aspect-ratio, 4 / 3);
+  }
+  [data-layout='list-images'] a[data-part~='item-entry'] {
+    display: grid;
+    grid-template-columns: ${r(9.6)} minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: ${r(1.4)};
+    align-items: start;
+  }
+  [data-layout='list-images'] a[data-part~='item-entry'] > * { grid-column: 2; }
+  [data-layout='list-images'] a[data-part~='item-entry'] > [data-part~='item-image'] {
+    display: block;
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  [data-layout='list-images'] a[data-part~='item-entry'] > [data-part='badge'] { justify-self: start; }
+
+  /* Everything in columns, and posts as cards. A card spans four rows of the grid (image, title,
+     badge, excerpt) and shares them with its neighbours, so across a row they all start on the
+     same lines. */
+  dialog[data-layout='grid'] {
+    --_sms-width: var(--sm-search-width, ${r(88)});
+    --_sms-max-height: var(--sm-search-max-height, 78vh);
+    --_sms-card: ${r(15)};
+  }
+  @media (min-width: 640px) {
+    dialog[data-layout='grid'] { --_sms-card: ${r(22)}; }
+  }
+  [data-layout='grid'] [data-part~='section'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--_sms-card), 100%), 1fr));
+    column-gap: ${r(2)};
+  }
+  [data-layout='grid'] [data-part~='section'] > :is([data-part='section-title'], [data-part='show-more']) { grid-column: 1 / -1; }
+  [data-layout='grid'] a[data-part~='item'] {
+    min-width: 0;
+    margin: 0 ${r(-0.8)};
+    padding-inline: ${r(0.8)};
+    border-radius: calc(var(--_sms-image-radius) + ${r(0.4)});
+  }
+  [data-layout='grid'] a[data-part~='item-entry'] {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    align-items: start;
+    margin-bottom: ${r(0.8)};
+    padding-block: ${r(0.8)};
+  }
+  [data-layout='grid'] a[data-part~='item-entry'] > [data-part~='item-image'] {
+    display: block;
+    grid-row: 1;
+    margin-bottom: ${r(1)};
+  }
+  [data-layout='grid'] a[data-part~='item-entry'] > [data-part='item-title'] { grid-row: 2; }
+  [data-layout='grid'] a[data-part~='item-entry'] > [data-part='badge'] { grid-row: 3; justify-self: start; }
+  [data-layout='grid'] a[data-part~='item-entry'] > [data-part='item-excerpt'] { grid-row: 4; margin-top: ${r(0.4)}; }
+
+  [data-layout='grid'] [data-part='item-excerpt'],
+  [data-layout='list-images'] [data-part='item-excerpt'] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  /* Titles only, one line each. */
+  dialog[data-layout='compact'] {
+    --_sms-title-font-size: var(--sm-search-title-font-size, ${r(1.5)});
+    --_sms-section-padding-y: var(--sm-search-section-padding-y, ${r(0.8)});
+    --_sms-item-padding-y: var(--sm-search-item-padding-y, ${r(0.6)});
+    --_sms-author-padding-y: var(--sm-search-author-padding-y, ${r(0.6)});
+    --_sms-avatar-size: var(--sm-search-avatar-size, ${r(2)});
+  }
+  [data-layout='compact'] a[data-part~='item-entry'] { display: flex; }
+  [data-layout='compact'] a[data-part~='item-entry'] [data-part='item-title'] {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  [data-layout='compact'] [data-part='badge'] { flex: none; margin: 0; margin-inline-start: ${r(0.8)}; }
+  [data-layout='compact'] [data-part='item-excerpt'] { display: none; }
+
   /* No matches: sodo keeps 28px side padding here even on mobile, and renders it outside
      the results scroller, so it isn't pulled up by that scroller's -1px margin. */
   .sms-empty { display: block; margin-top: 1px; padding: ${r(1.6)} var(--_sms-padding-x); }
-  [part='empty'],
-  [part='error'] {
+  [data-part='empty'],
+  [data-part='error'] {
     margin: 0;
     font-size: var(--_sms-input-font-size);
     line-height: var(--_sms-line-height);
     color: var(--_sms-muted);
   }
-  [part='error'] {
+  [data-part='error'] {
     margin-top: 1px;
     padding: ${r(1.6)} var(--_sms-padding-x);
     color: var(--_sms-error);
   }
 
-  [part='footer'] {
+  [data-part='footer'] {
     display: block;
     padding: ${r(0.8)} var(--_sms-px);
     font-size: var(--_sms-section-title-font-size);
@@ -517,8 +614,8 @@ export const DIALOG_STYLES = /* css */ `
   @keyframes sms-spin { to { transform: rotate(360deg); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .sms-box[part='box'],
-    dialog[part='dialog']::backdrop { animation: none; }
-    [part='spinner'] svg { animation-duration: 1.2s; }
+    .sms-box[data-part='box'],
+    dialog[data-part='dialog']::backdrop { animation: none; }
+    [data-part='spinner'] svg { animation-duration: 1.2s; }
   }
 `;

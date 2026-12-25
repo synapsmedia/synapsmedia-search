@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { bindTriggers, defineSynapsMediaSearch, pickLocale, type SearchContext, type SynapsMediaSearchElement } from '../src/core';
+import { bindTriggers, defineSynapsMediaSearch, pickLocale, type SearchContext, type SearchLayout, type SynapsMediaSearchElement } from '../src/core';
 import { GhostAdapter } from '../src/adapters/ghost';
 
 defineSynapsMediaSearch();
@@ -72,7 +72,10 @@ $('#connect').addEventListener('click', async () => {
   if (packFile) instance.translations = (await localePacks[packFile]()).default;
   const debounce = (($('#debounce') as HTMLInputElement).value || '').trim();
   if (debounce) instance.setAttribute('debounce', debounce);
-  // One class on <html> per style (style-lab, style-grid); "default" has none.
+  document.documentElement.style.setProperty('--sm-search-layout', ($('#layout') as HTMLSelectElement).value);
+  const ownerLayout = ($('#owner-layout') as HTMLSelectElement).value as SearchLayout | '';
+  instance.setSiteSettings(ownerLayout ? { config: { layout: ownerLayout } } : null);
+  // One class on <html> per style (style-lab); "default" has none.
   for (const option of styleSelect.options) {
     document.documentElement.classList.toggle(`style-${option.value}`, option.value !== 'default' && option.selected);
   }
@@ -101,7 +104,7 @@ $('#connect').addEventListener('click', async () => {
 // ---- remember the form across reloads ----------------------------------
 
 const STORAGE_KEY = 'synapsmedia-search-demo';
-const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'locale', 'debounce', 'theme', 'style-variant'];
+const PERSISTED_FIELDS = ['ghost-url', 'ghost-key', 'locale', 'debounce', 'theme', 'style-variant', 'layout', 'owner-layout'];
 
 interface SavedForm {
   fields?: Record<string, string>;

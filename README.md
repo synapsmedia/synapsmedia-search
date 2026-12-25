@@ -2,7 +2,7 @@
 
 `<sm-search>`: a search dialog for Ghost sites. It looks and behaves like Ghost's
 own search (`@tryghost/sodo-search`) out of the box, and you can restyle it with
-CSS custom properties, `::part()` or `<template>`s. Results come from an adapter,
+CSS custom properties, built-in layouts, `::part()` or `<template>`s. Results come from an adapter,
 so the same dialog works with Ghost's own search index, a
 static [Pagefind](https://pagefind.app) index, or your own backend.
 
@@ -137,9 +137,11 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 |---|---|---|
 | Adapter | loader file, `?adapter=`, JSON `adapter` | the loader's |
 | Locale | Ghost's `data-locale`, `?locale=`, JSON `locale`, `<html lang>` | `en` |
+| Layout: `list`, `list-images`, `grid` or `compact` | `?layout=`, `config.layout`, `--sm-search-layout` in CSS | `list` |
 | Theme: `light`, `dark` or `auto` (follows the OS) | `?theme=`, `config.theme`, `theme` attribute | `light` |
 | Wait after typing, in ms | `?debounce=`, `config.debounce`, `debounce` attribute | 0 for Ghost, 100 for Pagefind, 200 otherwise |
 | Results per section before "Show more" | `?page-size=`, `config.pageSize` | 10 |
+| Posts to leave out of Ghost's own search, as a [Ghost filter](https://docs.ghost.org/content-api/filtering), e.g. `tag:hash-no-search` for the internal tag `#no-search`. They stay public | `?exclude=`, JSON `options.exclude` | none |
 | Search button selector | `?trigger-selector=`, JSON `triggers.selector` | `[data-ghost-search], [data-sm-search]` |
 | Cmd/Ctrl+K, `#/search` | `?hotkey=false`, `?hash-routing=false` | on |
 | Load everything once the page is idle | `?preload=idle` | on intent |
@@ -147,7 +149,7 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | The site that index is of, for a page on another domain | `?site-url=`, JSON `options.siteUrl` | the page's own domain, with Ghost's subdirectory |
 
 Attributes on the element win over `config`, and `config` over what an adapter
-brings from the site's own settings.
+brings from the site's own settings, except for the look: see [Writing an adapter](#writing-an-adapter).
 
 ## Pagefind
 
@@ -184,7 +186,7 @@ Put the folder on any server, and tell the loader where it is:
 | `?index=https://cdn.example.com/my-blog/` | anywhere else. That server has to allow it with an `Access-Control-Allow-Origin` header. |
 
 The first search also downloads Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
-dialog uses Ghost's own search.
+dialog uses Ghost's own search. If your index leaves posts out, name them in `?exclude=` as well, for that case.
 
 Authors and tags have their own sections, above the posts. Among posts, a match in the title
 counts most, then one in the excerpt or a tag, then an author, then the text.
@@ -239,66 +241,28 @@ keys are in `SynapsMediaSearchLabels` (`src/core/types.ts`).
 
 ## Styling
 
-Every design token is a `--sm-search-*` custom property; set them anywhere above
-the element, `:root` included:
+Colours, font and sizes are `--sm-search-*` custom properties, and one more picks a layout: `list`, `list-images`,
+`grid` or `compact`. Set them anywhere above the element, `:root` included:
 
 ```css
 :root {
-  --sm-search-font-family: inherit;   /* the site's font instead of sodo's system stack */
+  --sm-search-layout: grid;
+  --sm-search-font-family: Georgia, serif;
   --sm-search-selected-bg: #eef2ff;
   --sm-search-radius: 16px;
-  --sm-search-rem: 11px;              /* every size is a multiple of this (sodo: 10px) */
+  --sm-search-rem: 11px;              /* every size is a multiple of this (default 10px) */
 }
 sm-search::part(mark) { background: #fef08a; }
 ```
 
-The full list with defaults is `DESIGN_TOKENS` in `src/core/dialog-styles.ts`.
-Sizes are `n × --sm-search-rem` with sodo's own numbers, so one variable scales
-the whole dialog; `--sm-search-rem: 0.625rem` follows the page's root font size.
-`config.colors` sets tokens from JavaScript: `{ light: { bg: '#fff' }, dark: { bg: '#111' } }`.
-The page's own CSS still wins over it.
+**[Styling the search dialog](docs/theming.md)** has every token, layout, part and template, and what happens when
+the site's owner chooses a design too.
 
-### Card / grid layouts
+From JavaScript: `config.layout`, `config.tokens` (`{ radius: '0' }`), and `config.colors` for tokens of one theme only
+(`{ light: { bg: '#fff' }, dark: { bg: '#111' } }`).
 
-Post and page results (`::part(item-entry)`) carry a hidden image slot,
-`::part(item-image)`. Every section also has a `section-<id>` part
-(`section-posts`, `section-tags`, `section-authors`). Show the slot and the
-element asks the adapter for the feature images of just the results on
-screen. The Ghost adapter makes one Content API request for them. While the
-slot stays hidden, nothing is fetched. A posts grid:
-
-```css
-sm-search::part(section-posts) {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-  column-gap: 12px;
-}
-sm-search::part(section-title),
-sm-search::part(show-more) { grid-column: 1 / -1; }
-sm-search::part(item-entry) {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  row-gap: 0;
-  align-items: start;
-  min-width: 0;
-  margin: 0 0 8px;
-  padding: 8px;
-}
-sm-search::part(item-image) { display: block; grid-row: 1; margin-bottom: 10px; }
-sm-search::part(item-title) { grid-row: 2; }
-sm-search::part(badge) { grid-row: 3; justify-self: start; }
-sm-search::part(item-excerpt) {
-  grid-row: 4;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-}
-```
-
-Image tokens: `--sm-search-image-aspect-ratio` (16 / 9), `--sm-search-image-radius`,
-`--sm-search-image-bg` (placeholder).
+A layout that shows images asks the adapter for those of just the results on screen
+([`resolveImages`](#writing-an-adapter)), when they didn't come with the results.
 
 ## Writing an adapter
 
@@ -328,16 +292,21 @@ than the site, when Ghost Admin is. Then name its URL as the adapter:
 `?adapter=https://example.com/my-adapter.js`.
 
 An adapter can bring the site's own settings too, for example ones its owner made in a
-dashboard. They go below what the page itself sets:
+dashboard:
 
 ```js
 async init({ element }) {
   element.setSiteSettings({
     labels: { searchPlaceholder: 'Search the archive' },
-    config: { theme: 'dark', colors: { dark: { bg: '#112233' } } },
+    config: { layout: 'grid', theme: 'dark', colors: { dark: { bg: '#112233' } } },
   });
 }
 ```
+
+- **How the dialog looks** (`layout`, `theme`, `tokens`, `colors`) **wins over the page's own design**, value by value:
+  see [You and the site's owner](docs/theming.md#you-and-the-sites-owner). So pass only what the owner really chose,
+  not your defaults: those would hide the theme's design.
+- Everything else, `labels` included, goes below what the page itself sets.
 
 No adapter at all works too. Answer the `sm-search:query` event:
 
@@ -374,6 +343,7 @@ src/
   loader/      the loader: settings, takeover, lazy loading
   entries/     what dist/ is built from
   locales/     locale packs
+docs/          for theme developers
 demo/          a playground
 scripts/       build, size report, smoke tests, locale import
 ```

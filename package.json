@@ -43,7 +43,7 @@
     "dev": "vite",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/smoke-test-loader.mjs && node scripts/smoke-test-pagefind.mjs",
+    "test": "node scripts/smoke-test-loader.mjs && node scripts/smoke-test-design.mjs && node scripts/smoke-test-pagefind.mjs",
     "size": "node scripts/size-report.mjs",
     "import-locales": "node scripts/import-ghost-locales.mjs"
   },

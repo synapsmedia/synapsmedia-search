@@ -8,6 +8,7 @@
 //      bundle loaded is kept.
 //   4. An adapter of the site's own, named by its URL: its options and what it knows of the
 //      page, its highlights, and the settings it brings, below the page's own.
+//   5. Ghost's search without the posts a filter finds (?exclude=).
 //
 //   npm run build && node scripts/smoke-test-loader.mjs
 import { chromium } from 'playwright';
@@ -41,6 +42,8 @@ const FAKE_SODO = `(function () {
 
 const server = await startServer({
   '/sodo-url': `${head()}${ghostTag('/dist/loader-ghost.js?theme=auto')}</head><body>
+    <button data-ghost-search>Search</button></body></html>`,
+  '/exclude': `${head()}${ghostTag('/dist/loader-ghost.js?exclude=tag:hash-no-search')}</head><body>
     <button data-ghost-search>Search</button></body></html>`,
   '/fake-sodo.js': FAKE_SODO,
   // Ghost writes the search tag, then code injection; sodo's tag is deferred, ours isn't.
@@ -188,7 +191,28 @@ try {
     check(dialog.badges.join() === 'For subscribers', "badge from the visibility, in the site's words", dialog.badges);
     check(!!dialog.items[1]?.trim(), 'an empty label keeps the default (untitled)', dialog.items);
     check(dialog.theme === 'light', "the site's theme", dialog.theme);
-    check(dialog.colors.includes('--sm-search-bg: #ffffff') && dialog.colors.includes('#112233'), "the site's colours, in the shadow root", dialog.colors);
+    check(dialog.colors.includes('--_sms-bg: #ffffff') && dialog.colors.includes('#112233'), "the site's colours, in the shadow root", dialog.colors);
+    await tab.close();
+  }
+
+  console.log('5. posts left out of Ghost\'s search');
+  for (const [ids, titles, message] of [
+    [['p1'], ['Members ghost stories'], 'the post the filter finds is not a result'],
+    [['x9', 'p2'], ['Ghost hosting explained'], 'nor one on the second page of what it finds'],
+    [undefined, ['Ghost hosting explained', 'Members ghost stories'], 'without an answer, every post is'],
+  ]) {
+    const tab = await newTab();
+    if (!ids) errors.expected = /404/;
+    const ghost = await mockGhost(tab, { 'tag:hash-no-search': ids });
+    await tab.goto(`${server.base}/exclude`, { waitUntil: 'networkidle' });
+    await tab.click('[data-ghost-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'ghost');
+    await tab.waitForTimeout(400);
+    const { items } = await readDialog(tab);
+    const posts = items.slice(2); // after the author and the tag
+    check(posts.length === titles.length && titles.every((title, i) => posts[i].startsWith(title)), message, items);
+    check(ghost.filter((url) => url.includes('/content/posts/')).length === (ids?.length ?? 1), 'one request per 100 of them', ghost);
     await tab.close();
   }
 } finally {
@@ -196,8 +220,9 @@ try {
   server.close();
 }
 
-if (errors.length) {
-  console.error('page errors:', errors);
+const unexpected = errors.filter((error) => !errors.expected?.test(error));
+if (unexpected.length) {
+  console.error('page errors:', unexpected);
   throw new Error('errors on the page during the run');
 }
 console.log('\nLOADER SMOKE TEST PASSED');

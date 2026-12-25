@@ -120,8 +120,8 @@ const details = (tab) => tab.evaluate(() => {
   const root = document.querySelector('sm-search').shadowRoot;
   return {
     marks: [...root.querySelectorAll('mark')].map((n) => n.textContent),
-    links: [...root.querySelectorAll('[part~="item"]')].map((n) => n.getAttribute('href') ?? n.querySelector('a')?.getAttribute('href')),
-    more: !!root.querySelector('[part="show-more"]'),
+    links: [...root.querySelectorAll('[data-part~="item"]')].map((n) => n.getAttribute('href') ?? n.querySelector('a')?.getAttribute('href')),
+    more: !!root.querySelector('[data-part="show-more"]'),
   };
 });
 
@@ -156,7 +156,7 @@ try {
   check(apples.items.length === 10 && apples.more, 'the first 10 of 23', apples.items.length);
   check(fragments() - before === 10, 'only their text is downloaded', fragments() - before);
   for (const expected of [20, 23]) {
-    await a.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[part="show-more"]').click());
+    await a.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="show-more"]').click());
     await a.tab.waitForTimeout(400);
     const { items } = await readDialog(a.tab);
     check(items.length === expected && new Set(items).size === expected, `"Show more": ${expected}`, items);
@@ -214,7 +214,7 @@ try {
   const everywhere = await g.search('elma');
   check(everywhere.items.length === 10 && everywhere.more, 'the first 10, from all of them', everywhere.items);
   for (let i = 0; i < 2; i += 1) {
-    await g.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[part="show-more"]').click());
+    await g.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="show-more"]').click());
     await g.tab.waitForTimeout(400);
   }
   const all = await details(g.tab);

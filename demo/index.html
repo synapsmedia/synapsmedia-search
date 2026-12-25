@@ -130,53 +130,6 @@
       --sm-search-highlight-bg: #fef08a;
     }
     :root.style-lab sm-search::part(mark) { color: #7c2d12; }
-
-    /* Grid: posts as image cards, again only a class on <html> — tokens + ::part(),
-       nothing in the component changed. Showing ::part(item-image) is what makes
-       the component fetch feature images (only for the results on screen). */
-    :root.style-grid {
-      --sm-search-width: 880px;
-      --sm-search-max-height: 78vh;
-    }
-    /* Each card spans four rows of the posts grid and shares them through
-       subgrid (image, title, badge, excerpt), so across a row the images,
-       titles and excerpts all start on the same lines. */
-    :root.style-grid sm-search::part(section-posts) {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-      column-gap: 12px;
-      row-gap: 0;
-    }
-    :root.style-grid sm-search::part(section-title),
-    :root.style-grid sm-search::part(show-more) {
-      grid-column: 1 / -1;
-    }
-    :root.style-grid sm-search::part(item-entry) {
-      display: grid;
-      grid-row: span 4;
-      grid-template-rows: subgrid;
-      row-gap: 0;
-      align-items: start;
-      min-width: 0;
-      margin: 0 0 8px;
-      padding: 8px;
-      border-radius: 10px;
-    }
-    :root.style-grid sm-search::part(item-image) {
-      display: block;
-      grid-row: 1;
-      margin-bottom: 10px;
-    }
-    :root.style-grid sm-search::part(item-title) { grid-row: 2; }
-    :root.style-grid sm-search::part(badge) { grid-row: 3; justify-self: start; }
-    :root.style-grid sm-search::part(item-excerpt) {
-      grid-row: 4;
-      margin-top: 4px;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      white-space: normal;
-    }
   </style>
 </head>
 <body>
@@ -225,8 +178,28 @@
           <select id="style-variant">
             <option value="default">default (sodo)</option>
             <option value="lab">style-lab (CSS-only override)</option>
-            <option value="grid">grid (image cards)</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="layout">Layout, by the theme</label>
+          <select id="layout">
+            <option>list</option>
+            <option>list-images</option>
+            <option>grid</option>
+            <option>compact</option>
+          </select>
+          <small>With <code>--sm-search-layout</code>.</small>
+        </div>
+        <div class="field">
+          <label for="owner-layout">Layout, by the site's owner</label>
+          <select id="owner-layout">
+            <option value="">not chosen</option>
+            <option>list</option>
+            <option>list-images</option>
+            <option>grid</option>
+            <option>compact</option>
+          </select>
+          <small>Wins, without the theme's <code>::part()</code> rules.</small>
         </div>
       </div>
 

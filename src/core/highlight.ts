@@ -78,6 +78,7 @@ export function appendHighlighted(parent: Node, text: string, ranges: HighlightR
   for (const [start, end] of ranges) {
     if (start > last) parent.appendChild(doc.createTextNode(text.slice(last, start)));
     const mark = doc.createElement('mark');
+    mark.setAttribute('data-part', markPart); // as setPart (render.ts), which imports this file
     mark.setAttribute('part', markPart);
     mark.textContent = text.slice(start, end);
     parent.appendChild(mark);
