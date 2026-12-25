@@ -22,8 +22,8 @@ export interface PagefindAdapterOptions {
   index: string;
   /** What the records' paths are relative to. */
   siteUrl: string;
-  /** Ghost fallback (data-sodo-search / data-key). */
-  ghostFallback?: { adminUrl: string; apiKey: string };
+  /** Ghost fallback (data-sodo-search / data-key), with what it leaves out as the index does. */
+  ghostFallback?: { adminUrl: string; apiKey: string; exclude?: string };
 }
 
 // The parts of Pagefind's browser API used here.
@@ -313,13 +313,13 @@ function isStray(words: string[], query: string): boolean {
  * says where the index is, relative to the site. The site is the one the page is on, unless
  * `options.siteUrl` or `data-site-url` (`?site-url=`) says otherwise.
  */
-export function createAdapter(options: Partial<PagefindAdapterOptions>, env: AdapterEnv): PagefindAdapter {
+export function createAdapter(options: Partial<PagefindAdapterOptions> & { exclude?: string }, env: AdapterEnv): PagefindAdapter {
   const index = options.index || env.params.index;
   if (!index) throw new Error("missing the address of the index (?index= on the loader's URL, or data-index)");
   const siteUrl = options.siteUrl || env.params.siteUrl || env.siteUrl;
   return new PagefindAdapter({
     index: new URL(index, withSlash(siteUrl)).href,
     siteUrl,
-    ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey } : undefined),
+    ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey, exclude: options.exclude || env.params.exclude } : undefined),
   });
 }
