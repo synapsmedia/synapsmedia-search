@@ -752,6 +752,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const next = Math.min(this.#flat.length - 1, Math.max(0, (idx === -1 ? 0 : idx) + delta));
     this.#selectedId = this.#flat[next].item.id;
     this.#updateSelectionStyles();
+    this.#resultsEl.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' });
   }
 
   #updateSelectionStyles() {
