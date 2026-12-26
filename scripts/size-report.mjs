@@ -36,7 +36,7 @@ const kb = (bytes) => `${(bytes / KB).toFixed(1)} KB`;
 const core = await closure('search.js');
 const paths = [
   { name: 'page load (loader only)', files: new Set(['loader-ghost.js']), budget: 3 * KB },
-  { name: 'dialog (search.js and its chunks)', files: core, budget: 15 * KB },
+  { name: 'dialog (search.js and its chunks)', files: core, budget: 16.5 * KB },
   {
     name: 'first search, Ghost adapter + locale',
     files: new Set(['loader-ghost.js', ...core, ...(await closure('adapters/ghost.js')), 'locales/tr.js']),

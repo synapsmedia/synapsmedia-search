@@ -6,5 +6,9 @@
   "authors": "Tác giả",
   "tags": "Thẻ",
   "showMoreResults": "Xem thêm kết quả",
-  "noResults": "Không tìm thấy"
+  "noResults": "Không tìm thấy",
+  "newestFirst": "Mới nhất trước",
+  "publishedIn": "Xuất bản năm {year}",
+  "filter": "Lọc",
+  "removeFilter": "Xóa bộ lọc"
 }

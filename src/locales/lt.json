@@ -5,5 +5,9 @@
   "authors": "Autoriai",
   "tags": "Žymos",
   "showMoreResults": "Rodyti daugiau rezultatų",
-  "noResults": "Atitikmenų nerasta"
+  "noResults": "Atitikmenų nerasta",
+  "newestFirst": "Naujausi pirmiausia",
+  "publishedIn": "Paskelbta {year} m.",
+  "filter": "Filtruoti",
+  "removeFilter": "Pašalinti filtrą"
 }

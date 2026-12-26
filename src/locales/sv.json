@@ -5,5 +5,9 @@
   "authors": "Författare",
   "tags": "Taggar",
   "showMoreResults": "Visa fler resultat",
-  "noResults": "Inga träffar hittade"
+  "noResults": "Inga träffar hittade",
+  "newestFirst": "Nyast först",
+  "publishedIn": "Publicerat {year}",
+  "filter": "Filter",
+  "removeFilter": "Ta bort filter"
 }

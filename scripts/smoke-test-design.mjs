@@ -6,7 +6,8 @@
 //   4. Images: loaded only by a layout that shows them, resized by Ghost, else the original.
 //   5. The arrow keys keep the selected result in view.
 //   6. A long title takes two lines, one in the compact layout.
-//   7. docs/theming.md lists every token with its default, and every layout.
+//   7. Filters: pills in the search field, which grows; hidden icons; the owner's layout.
+//   8. docs/theming.md lists every token with its default, and every layout.
 //
 //   npm run build && node scripts/smoke-test-design.mjs
 import { readFile } from 'node:fs/promises';
@@ -201,7 +202,98 @@ try {
     await tab.close();
   }
 
-  console.log('7. docs/theming.md');
+  console.log('7. filters');
+  {
+    const tab = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    tab.on('pageerror', (e) => { throw e; });
+    await tab.goto(`${server.base}/plain`, { waitUntil: 'networkidle' });
+    await tab.click('[data-sm-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search').hasAttribute('open'));
+    await tab.evaluate(() => {
+      const el = document.querySelector('sm-search');
+      const offers = { 2024: ['year', '2024'], 2025: ['year', '2025'], jon: ['author', 'jonas', 'Jonas Weber'], pod: ['format', 'podcast', 'Podcasts'] };
+      el.locale = 'en';
+      window.asked = [];
+      el.addEventListener('sm-search:query', ({ detail }) => asked.push([detail.query, detail.filters.map((f) => f.value).join(), detail.newestFirst].join('|')));
+      el.adapter = { debounce: 0, search: async (query, { filters }) => {
+        const words = query.split(' ');
+        const [id, value, label] = offers[words.at(-1)] ?? [];
+        return {
+          query,
+          suggestion: id && { id, value, label, count: 1234, query: words.slice(0, -1).join(' ') },
+          sections: [
+            { id: 'tags', items: [{ id: 't', type: 'tag', url: '#t', title: 'Themes', filter: { id: 'tag', value: 'themes', label: 'Themes' } }] },
+            { id: 'posts', canSortByDate: true, items: [{ id: 'p', type: 'post', url: '#p', title: 'A post ' + filters.length }] },
+          ],
+        };
+      } };
+    });
+    const field = () => tab.evaluate(() => {
+      const root = document.querySelector('sm-search').shadowRoot;
+      const offer = root.querySelector('[data-part="filter-offer"]');
+      const style = (el) => el && getComputedStyle(el);
+      const pill = root.querySelector('[data-part~="filter"]');
+      return {
+        text: [...root.querySelectorAll('[data-part~="filter"], [data-part="filter-or"]')].map((el) => el.innerText.trim().replace(/\s+/g, ' ')).join(' '),
+        offer: offer.hidden ? null : offer.innerText.replace(/\s+/g, ' ').trim(),
+        described: root.querySelector('input').getAttribute('aria-describedby'),
+        value: root.querySelector('input').value,
+        focus: root.activeElement?.dataset.part,
+        height: root.querySelector('[data-part~="header"]').offsetHeight,
+        radius: style(pill)?.borderTopLeftRadius,
+        icon: style(root.querySelector('[data-part~="filter-icon"]'))?.display,
+        placeholder: root.querySelector('input').placeholder,
+        sort: root.querySelector('[data-part="sort"]')?.getAttribute('aria-pressed'),
+        parts: root.querySelectorAll('[data-part~="header"] [part]').length,
+        asked: window.asked.at(-1),
+      };
+    });
+    const keys = async (...list) => {
+      for (const key of list) {
+        await (key.length > 1 && !/^[A-Z]/.test(key) ? tab.keyboard.type(key) : tab.keyboard.press(key));
+        await tab.waitForTimeout(80);
+      }
+      return field();
+    };
+    const empty = await field();
+    const offered = await keys('gardens 2024');
+    check(offered.offer === 'Published in 2024 (1,234) Tab' && offered.described === 'filter-offer', 'a suggestion after the text', offered);
+    const one = await keys('Tab');
+    check(one.text === 'Published in 2024' && one.value === 'gardens' && one.offer === null && one.focus === 'input' && one.radius === '999px', 'Tab: a pill', one);
+    check(one.height === empty.height && one.asked === 'gardens|2024|false', 'on the same line, and a new search', one);
+    const two = await keys(' 2025', 'Tab');
+    check(two.text === '2024 or 2025' && two.asked === 'gardens|2024,2025|false', 'a second year: either', two);
+    const many = await keys(' jon', 'Tab', ' pod', 'Tab');
+    check(many.text === '2024 or 2025 J Jonas Weber Podcasts' && many.height > empty.height, "an author, a filter of the adapter's own, and a second line", many);
+    await tab.locator('sm-search [data-part="item-filter"]').click();
+    const tag = await field();
+    check(tag.text.endsWith('# Themes') && tag.value === '' && tag.placeholder === '' && tag.asked === '|2024,2025,jonas,podcast,themes|false', "a tag's button takes the typed text along", tag);
+    const last = await keys('Backspace');
+    check(last.focus === 'filter filter-tag' && last.text === tag.text, 'Backspace selects the last', last);
+    const gone = await keys('Backspace', 'Backspace', 'ArrowLeft', 'Delete');
+    check(gone.text === '2024 or 2025 Podcasts' && gone.focus === 'input', 'then removes it; the arrow keys reach the others', gone);
+    await tab.locator('sm-search [data-part~="filter-year"]').first().click();
+    check((await field()).text === 'Published in 2025 Podcasts', 'a click removes one');
+    await tab.locator('sm-search [data-part="sort"]').click();
+    const sorted = await field();
+    check(sorted.sort === 'true' && sorted.asked === '|2025,podcast|true', 'newest first', sorted);
+
+    await tab.addStyleTag({ content: 'sm-search { --sm-search-filter-radius: 3px; } sm-search::part(filter-icon) { display: none; }' });
+    const styled = await field();
+    check(styled.radius === '3px' && styled.icon === 'none', 'the page changes the shape and hides the icons', styled);
+    await tab.evaluate(() => document.querySelector('sm-search').setSiteSettings({ config: { layout: 'grid' } }));
+    const owner = await keys('2024', 'Tab');
+    check(owner.parts === 0 && owner.icon !== 'none' && owner.radius === '3px', "with the owner's layout: only its tokens count", owner);
+    await tab.locator('sm-search [data-part="clear"]').click();
+    const cleared = await field();
+    check(cleared.text === '' && cleared.placeholder !== '' && cleared.height === empty.height, 'the clear button removes them all', cleared);
+    check((await keys('x')).asked === 'x||false', 'and the order by date');
+    await tab.evaluate(() => { document.querySelector('sm-search').locale = 'not_a_locale'; document.querySelector('sm-search').labels = {}; });
+    check((await keys(' 2024')).offer !== null, "a locale the browser doesn't know");
+    await tab.close();
+  }
+
+  console.log('8. docs/theming.md');
   {
     const docs = await readFile(new URL('../docs/theming.md', import.meta.url), 'utf8');
     const { DESIGN_TOKENS, LAYOUTS } = await browser.newPage().then(async (tab) => {

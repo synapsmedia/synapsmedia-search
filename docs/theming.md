@@ -135,6 +135,7 @@ the whole dialog, or set it to `0.625rem` to follow the page's font size.
 | `max-height` | `70vh` | Of the results, from 640px |
 | `mobile-max-height` | `calc(100vh - 172px)` | Below 640px |
 | `radius` | `0.8 × rem` | The dialog's corners |
+| `filter-radius` | `999px` | Corners of the filters in the search field |
 | `button-radius` | `0.4 × rem` | Corners of "Show more" |
 | `icon-size` | `1.6 × rem` |  |
 | `clear-icon-size` | `1.1 × rem` |  |
@@ -167,16 +168,29 @@ sm-search::part(item-entry) { border-radius: 8px; }
 |---|---|
 | `dialog`, `box` | The whole screen, and the dialog's box in it |
 | `header`, `icon`, `input`, `clear`, `spinner`, `cancel` | The search field. `cancel` shows on phones |
+| `filters` | What the visitor types, with the filters before it |
+| `filter`, `filter-year`, `filter-tag`, `filter-author` | A chosen filter: every one, or one kind |
+| `filter-icon`, `filter-icon-year`, `filter-icon-tag`, `filter-icon-author` | The calendar, "#" and author's picture (or initial) in it |
+| `filter-or` | "or", between two values of the same kind |
+| `filter-offer`, `filter-key` | The suggested filter after the text, and its "Tab" |
 | `results` | The scrolling list |
 | `section`, `section-posts`, `section-tags`, `section-authors` | A group of results: all of them, or one |
 | `section-title`, `show-more` | A group's name, and its button for more results |
+| `sort` | "Newest first", next to the name of the posts |
 | `item`, `item-post`, `item-tag`, `item-author` | A result: every one, or one kind |
 | `item-entry` | A post or page |
 | `item-selected` | The result the arrow keys or the mouse are on |
 | `item-image`, `item-title`, `badge`, `item-excerpt` | In a post. `item-image` is hidden in the default layout; `display: block` shows it |
-| `avatar`, `avatar-fallback`, `tag-prefix`, `item-count` | In an author or a tag |
+| `avatar`, `avatar-fallback`, `tag-prefix`, `item-count`, `item-filter` | In an author or a tag. `item-filter` is its "+ Filter" button |
 | `mark` | A match |
 | `empty`, `error`, `footer` | Messages, and the footer |
+
+For example, filters without icons, or with an icon of your own:
+
+```css
+sm-search::part(filter-icon) { display: none; }
+sm-search::part(filter-year)::before { content: '📅'; }
+```
 
 ### Templates
 

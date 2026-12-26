@@ -5,5 +5,9 @@
   "authors": "Autorët",
   "tags": "Etiketat",
   "showMoreResults": "Shfaq më shumë rezultate",
-  "noResults": "Nuk u gjet asnjë rezultat"
+  "noResults": "Nuk u gjet asnjë rezultat",
+  "newestFirst": "Më të rejat të parat",
+  "publishedIn": "Botuar në {year}",
+  "filter": "Filtro",
+  "removeFilter": "Hiq filtrin"
 }

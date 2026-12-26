@@ -5,5 +5,9 @@
   "authors": "Autoren",
   "tags": "Tags",
   "showMoreResults": "Mehr Ergebnisse anzeigen",
-  "noResults": "Keine Treffer gefunden"
+  "noResults": "Keine Treffer gefunden",
+  "newestFirst": "Neueste zuerst",
+  "publishedIn": "Veröffentlicht {year}",
+  "filter": "Filter",
+  "removeFilter": "Filter entfernen"
 }

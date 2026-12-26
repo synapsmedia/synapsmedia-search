@@ -5,5 +5,9 @@
   "authors": "Autores",
   "tags": "Marcadores",
   "showMoreResults": "Mostrar mais resultados",
-  "noResults": "Nenhum resultado encontrado"
+  "noResults": "Nenhum resultado encontrado",
+  "newestFirst": "Mais recentes primeiro",
+  "publishedIn": "Publicado em {year}",
+  "filter": "Filtrar",
+  "removeFilter": "Remover filtro"
 }

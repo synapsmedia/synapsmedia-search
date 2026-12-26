@@ -5,5 +5,9 @@
   "authors": "작성자",
   "tags": "태그",
   "showMoreResults": "더 많은 결과 보기",
-  "noResults": "일치하는 결과가 없어요"
+  "noResults": "일치하는 결과가 없어요",
+  "newestFirst": "최신순",
+  "publishedIn": "{year}년 게시",
+  "filter": "필터",
+  "removeFilter": "필터 제거"
 }

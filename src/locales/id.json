@@ -5,5 +5,9 @@
   "authors": "Penulis",
   "tags": "Tag",
   "showMoreResults": "Tampilkan lebih banyak hasil",
-  "noResults": "Tidak ada hasil yang ditemukan"
+  "noResults": "Tidak ada hasil yang ditemukan",
+  "newestFirst": "Terbaru dulu",
+  "publishedIn": "Terbit tahun {year}",
+  "filter": "Filter",
+  "removeFilter": "Hapus filter"
 }

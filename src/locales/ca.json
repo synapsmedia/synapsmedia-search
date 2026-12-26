@@ -5,5 +5,9 @@
   "authors": "Autors",
   "tags": "Etiquetes",
   "showMoreResults": "Mostra més resultats",
-  "noResults": "No s'ha trobat cap resultat"
+  "noResults": "No s'ha trobat cap resultat",
+  "newestFirst": "Primer els més recents",
+  "publishedIn": "Publicat el {year}",
+  "filter": "Filtra",
+  "removeFilter": "Elimina el filtre"
 }

@@ -8,7 +8,8 @@
 //   E. an index Pagefind made from HTML;
 //   F. a site split into several indexes, named by indexes.json;
 //   G. matches in the title, excerpt, tags and authors, and their order;
-//   H. a site in a subdirectory, whose Ghost Admin is on another domain.
+//   H. a site in a subdirectory, whose Ghost Admin is on another domain;
+//   I. filters by year, tag and author, their suggestions, and newest first, in one index and several.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -74,6 +75,29 @@ const WEIGHTED = [
   ...Array.from({ length: 12 }, (_, i) => ({ kind: 'post', url: `/other-${i}/`, title: `Not ${i}`, text: `Başka bir konu, sayı ${i}.`, authors: ['Ada'], tags: ['Altın', 'A takımı'] })),
 ].map((source) => pagefindRecord({ language: 'tr', ...source }));
 const weightedFiles = await buildIndex((index) => Promise.all(WEIGHTED.map((record) => index.addCustomRecord(record))));
+
+// I: 30 posts about gardens, newest first, as one index and as three divided by date.
+const FACE = '/content/images/jonas.png';
+const DATED = [
+  ...Array.from({ length: 30 }, (_, i) => ({
+    kind: 'post', url: `/garden-${i}/`, title: `Garden ${i}`, text: `Notes about gardens, number ${i}, from the lab.`, image: '/content/images/2019/01/photo.png',
+    // The first of January on the site's clock is still December elsewhere.
+    publishedAt: i === 0 ? '2026-01-01T00:30:00.000+03:00' : `${2025 - Math.floor(i / 10)}-${String(10 - (i % 10)).padStart(2, '0')}-15T10:00:00.000+03:00`,
+    tags: i % 2 ? ['Self-hosting'] : ['Themes', 'İpuçları'], authors: [i % 3 ? 'Jonas Weber' : 'Ada Işık'],
+  })),
+  { kind: 'post', url: '/lake/', title: 'A lake', text: 'About water.', publishedAt: '2022-05-05T10:00:00.000+03:00', tags: ['Water'], authors: ['Ada Işık'] },
+  ...['Self-hosting', 'Themes', 'İpuçları', 'Water', 'Empty'].map((title) => ({ kind: 'tag', url: `/tag/${title}/`, title })),
+  { kind: 'author', url: '/author/jonas/', title: 'Jonas Weber', image: FACE },
+  { kind: 'author', url: '/author/ada/', title: 'Ada Işık' },
+].map((source) => pagefindRecord({ language: 'en', ...source }));
+const byYear = (year) => DATED.filter(({ filters }) => (year === '2026' ? !filters.year || filters.year[0] >= '2026' : filters.year?.[0] === year));
+const datedFiles = await buildIndex((index) => Promise.all(DATED.map((record) => index.addCustomRecord(record))));
+const YEARS = ['2026', '2025', '2024', '2023', '2022'];
+const datedParts = { [`${INDEX}indexes.json`]: JSON.stringify({ indexes: YEARS.map((year) => `${year}/`) }) };
+for (const year of YEARS) {
+  const files = await buildIndex((index) => Promise.all(byYear(year).map((record) => index.addCustomRecord(record))));
+  for (const [file, body] of Object.entries(files)) datedParts[file.replace(INDEX, `${INDEX}${year}/`)] = body;
+}
 
 const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
@@ -242,6 +266,89 @@ try {
   check((await h.search('altinlar')).items.length === 10, 'a tag with another ending');
   check((await h.search('aple')).items.length === 0, "aple: not every post with a tag that starts with an \"A\"");
   await h.close();
+
+  for (const [name, files] of [['one index', datedFiles], ['five, by date', datedParts]]) {
+    console.log(`I. filters: ${name}`);
+    const s = await openSite(files);
+    const field = () => s.tab.evaluate(() => {
+      const root = document.querySelector('sm-search').shadowRoot;
+      const offer = root.querySelector('[data-part="filter-offer"]');
+      return {
+        offer: offer.hidden ? null : offer.querySelector('span').textContent,
+        chips: [...root.querySelectorAll('[data-part~="filter"]')].map((chip) => chip.innerText.replace(/^#?\s+/, '')),
+        faces: [...root.querySelectorAll('img[data-part~="filter-icon"]')].map((img) => new URL(img.src).pathname),
+        value: root.querySelector('input').value,
+        buttons: root.querySelectorAll('[data-part="item-filter"]').length,
+        sort: root.querySelector('[data-part="sort"]')?.getAttribute('aria-pressed'),
+      };
+    });
+    const answered = async (action) => {
+      await s.tab.evaluate(() => { window.answered = new Promise((resolve) => document.addEventListener('sm-search:results', resolve, { once: true })); });
+      await action();
+      await s.tab.evaluate(() => window.answered);
+      return { ...(await readDialog(s.tab)), ...(await details(s.tab)), ...(await field()) };
+    };
+    const press = (key) => answered(() => s.tab.keyboard.press(key));
+    const clear = () => s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="clear"]').click());
+    const typed = async (query) => { await s.search(query); return { ...(await details(s.tab)), ...(await field()) }; };
+    const numbers = (result) => result.links.map((link) => Number(link.match(/garden-(\d+)/)?.[1]));
+    const inOrder = (list) => list.every((n, i) => !i || DATED[list[i - 1]].sort.date >= DATED[n].sort.date);
+
+    check((await typed('gardens 2025')).offer === '2025 yılında yayımlananlar (9)', 'a year that has posts, with their number', await field());
+    const year = await press('Tab');
+    check(year.value === 'gardens' && year.chips.length === 1 && !year.more && numbers(year).length === 9 && numbers(year).every((n) => n > 0 && n < 10), 'accepted: only its posts', year);
+    check((await typed('gardens 2026')).offer === '2026 (1)', "another: the year on the site's own clock", await field());
+    const both = await press('Tab');
+    check(both.chips.join() === '2025,2026' && both.links.length === 10, 'posts of either', both);
+    check((await typed('gardens 2026')).offer === null, 'one that is chosen is not offered again');
+    check((await typed('gardens web')).offer === 'Jonas Weber (6)', 'an author by the last name, counted within the years', await field());
+    const author = await press('Tab');
+    check(author.links.length === 6 && author.chips.length === 3 && author.faces.join() === FACE, 'and of the author, with the picture', author);
+    await clear();
+    check((await field()).chips.length === 0, 'the clear button removes the filters');
+
+    for (const query of ['gardens 2019', 'gardens 2030', 'gardens empty', 'jonas', 'zzzqqq 2025', 'gardens lake']) check((await typed(query)).offer === null, `${query}: nothing to offer`, await field());
+    check((await typed('gardens jonas weber')).offer === 'Jonas Weber (20)', "all the words of a name", await field());
+    check((await press('Tab')).value === 'gardens', 'which leave the text');
+    await clear();
+    check((await typed('gardens ipuc')).offer === '#İpuçları (15)', 'a tag typed without Turkish letters', await field());
+    check((await typed('gardens isik')).offer === 'Ada Işık (10)', 'and an author', await field());
+
+    check((await typed('water')).buttons === 1 && (await typed('empty')).buttons === 0, 'the button on a tag with posts, not on one without');
+    await s.search('self');
+    const tag = await answered(() => s.tab.locator('sm-search [data-part="item-filter"]').click());
+    check(tag.chips.join() === 'Self-hosting' && tag.value === '' && tag.links.length === 10 && tag.more, 'a filter without a query', tag);
+    check(inOrder(numbers(tag)) && numbers(tag)[0] === 1, 'lists the newest first', numbers(tag));
+    await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="show-more"]').click());
+    await s.tab.waitForTimeout(400);
+    const rest = numbers(await details(s.tab));
+    check(rest.length === 15 && new Set(rest).size === 15 && inOrder(rest), '"Show more" goes on', rest);
+    await clear();
+
+    check((await typed('gardens')).sort === 'false', '"Newest first" at the posts');
+    const newest = await answered(() => s.tab.locator('sm-search [data-part="sort"]').click());
+    check(newest.sort === 'true' && numbers(newest)[0] === 0 && inOrder(numbers(newest)), 'sorts them by date', numbers(newest));
+    check((await typed('photo')).links.length === 0, "still without matches in an image's address");
+    check((await typed('lake')).links.join() === `${s.base}/lake/`, 'and without the nearest words of other indexes', await details(s.tab));
+    await s.close();
+  }
+  {
+    const s = await openSite({ ...datedFiles });
+    await s.search('gardens 2025');
+    await s.tab.keyboard.press('Tab');
+    await s.tab.waitForTimeout(300);
+    // Another adapter that can't filter, as after falling back to Ghost's search.
+    const failed = await s.tab.evaluate(async () => {
+      const { GhostAdapter } = await import('/dist/adapters/ghost.js');
+      const el = document.querySelector('sm-search');
+      const error = new Promise((resolve) => el.addEventListener('sm-search:error', (e) => resolve(String(e.detail.error)), { once: true }));
+      el.adapter = new GhostAdapter({ adminUrl: location.origin, apiKey: 'x' });
+      el.refresh();
+      return error;
+    });
+    check(failed.includes('no filters') && (await readDialog(s.tab)).error, "Ghost's own search: an error, not results that ignore the filters", failed);
+    await s.close();
+  }
 
   // Ghost writes Ghost Admin's address on its tag: another origin, without CORS headers here.
   console.log('H. Ghost Admin on another domain');

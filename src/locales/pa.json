@@ -5,5 +5,9 @@
   "authors": "ਲੇਖਕ",
   "tags": "ਟੈਗ",
   "showMoreResults": "ਹੋਰ ਨਤੀਜੇ ਦਿਖਾਓ",
-  "noResults": "ਕੋਈ ਮੇਲ ਨਹੀਂ ਮਿਲਿਆ"
+  "noResults": "ਕੋਈ ਮੇਲ ਨਹੀਂ ਮਿਲਿਆ",
+  "newestFirst": "ਨਵੇਂ ਪਹਿਲਾਂ",
+  "publishedIn": "{year} ਵਿੱਚ ਪ੍ਰਕਾਸ਼ਿਤ",
+  "filter": "ਫਿਲਟਰ",
+  "removeFilter": "ਫਿਲਟਰ ਹਟਾਓ"
 }

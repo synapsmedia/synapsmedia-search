@@ -13,6 +13,26 @@ import type { LAYOUTS } from './dialog-styles';
 /** [start, end) character offset pairs into `title` / `excerpt`, marking matched text. */
 export type HighlightRanges = [number, number][];
 
+/** A way to narrow the results: posts with a tag, by an author, from a year, or one of the adapter's own. */
+export interface FilterValue {
+  /** The element words 'tag', 'author' and 'year'; for others it shows `label`. */
+  id: string;
+  /** What the adapter gets back in `SearchContext.filters`. */
+  value: string;
+  /** What the visitor reads, when that's not `value`. */
+  label?: string;
+  /** A small picture before the name, e.g. an author's. */
+  image?: string;
+}
+
+/** A filter for something the visitor typed, offered in the search field. */
+export interface FilterSuggestion extends FilterValue {
+  /** How many results it leaves. Don't offer one that leaves none. */
+  count?: number;
+  /** The search without the words that become the filter, e.g. 'ghost' for 'ghost 2026'. */
+  query: string;
+}
+
 export interface SearchItem {
   /** Stable id, used for React-less DOM diffing and for the `select` event. */
   id: string;
@@ -29,6 +49,8 @@ export interface SearchItem {
   };
   /** Ghost's visibility ('public' | 'members' | 'paid' | 'tiers'): the element shows the translated badge. */
   visibility?: string;
+  /** For a tag or an author, say: a button on its line narrows the results to it. */
+  filter?: FilterValue;
   /** A badge of the adapter's own, shown instead of the visibility one. */
   badge?: string;
   /** Passthrough bag for custom renderers/templates — never read by the default renderer. */
@@ -43,6 +65,8 @@ export interface SearchSection {
   items: SearchItem[];
   /** True when more items exist beyond `items`. */
   hasMore?: boolean;
+  /** Offers "Newest first" next to the section's name (`SearchContext.newestFirst`). */
+  canSortByDate?: boolean;
   /** Total match count, if known (for "12 of 340 results" style labels). */
   total?: number;
 }
@@ -50,12 +74,22 @@ export interface SearchSection {
 export interface SearchResponse {
   query: string;
   sections: SearchSection[];
+  /** The best filter for what the visitor typed last, if there is one. */
+  suggestion?: FilterSuggestion;
 }
 
 export interface SearchContext {
   signal: AbortSignal;
   locale: string;
   dir: 'ltr' | 'rtl';
+  /**
+   * What the visitor narrowed the results to. Values with the same `id` are alternatives
+   * (2025 or 2026), different ids all apply. With filters, the query can be empty.
+   * An adapter only gets what it offered itself. If it can't apply one after all, it throws.
+   */
+  filters: readonly FilterValue[];
+  /** Results by date instead of by how well they match. */
+  newestFirst: boolean;
   /** The host element, for adapters that need to read attributes or dispatch extra events. */
   element: HTMLElement;
   /** A string in the visitor's language: the page's labels, then the locale, then `fallback`. */
@@ -164,4 +198,9 @@ export interface SynapsMediaSearchLabels {
   membersOnly: string;
   paidMembersOnly: string;
   untitled: string;
+  newestFirst: string;
+  /** With `{year}`. */
+  publishedIn: string;
+  filter: string;
+  removeFilter: string;
 }

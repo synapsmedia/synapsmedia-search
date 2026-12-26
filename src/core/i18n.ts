@@ -20,6 +20,10 @@ export const DEFAULT_LABELS: SynapsMediaSearchLabels = {
   membersOnly: 'Members only',
   paidMembersOnly: 'Paid members only',
   untitled: 'Untitled',
+  newestFirst: 'Newest first',
+  publishedIn: 'Published in {year}',
+  filter: 'Filter',
+  removeFilter: 'Remove filter',
 };
 
 /** RTL locale prefixes, same list sodo-search's i18n registry treats as RTL. */

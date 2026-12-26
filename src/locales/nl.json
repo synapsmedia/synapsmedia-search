@@ -5,5 +5,9 @@
   "authors": "Auteurs",
   "tags": "Tags",
   "showMoreResults": "Meer resultaten weergeven",
-  "noResults": "Geen resultaten gevonden"
+  "noResults": "Geen resultaten gevonden",
+  "newestFirst": "Nieuwste eerst",
+  "publishedIn": "Gepubliceerd in {year}",
+  "filter": "Filter",
+  "removeFilter": "Filter verwijderen"
 }

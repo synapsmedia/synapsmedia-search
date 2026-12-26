@@ -25,6 +25,8 @@ export interface PagefindSource {
   image?: string | null;
   /** Ghost's visibility: the dialog shows its badge. Defaults to `public`. */
   visibility?: string | null;
+  /** When a post was published, in ISO format. As Ghost gives it: its year is that of the site's time zone. */
+  publishedAt?: string | null;
 }
 
 /** Pagefind's own CustomRecord (index.addCustomRecord). */
@@ -34,6 +36,7 @@ export interface PagefindRecord {
   language: string;
   meta: Record<string, string>;
   filters: Record<string, string[]>;
+  sort?: Record<string, string>;
 }
 
 /**
@@ -68,6 +71,8 @@ const sentence = (text: string) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : t
  * Kind and visibility are filters, which come back with a result but aren't searched: as
  * metadata, "members" would find every members-only post. The image has to be metadata; the
  * adapter ignores matches in it.
+ *
+ * A post's year, tags and authors are filters as well: visitors narrow the results with them.
  */
 export function pagefindRecord(source: PagefindSource): PagefindRecord {
   const title = source.title.trim();
@@ -87,6 +92,12 @@ export function pagefindRecord(source: PagefindSource): PagefindRecord {
     content: markDotlessI(parts.filter(Boolean).join(' ')),
     language: languageFor(source.language),
     meta,
-    filters: { kind: [source.kind], visibility: [source.visibility || 'public'] },
+    filters: { kind: [source.kind], visibility: [source.visibility || 'public'], ...filtersOf(source) },
+    ...(source.publishedAt ? { sort: { date: new Date(source.publishedAt).toISOString() } } : {}),
   };
+}
+
+function filtersOf({ publishedAt, tags = [], authors = [] }: PagefindSource): Record<string, string[]> {
+  const values = { year: publishedAt ? [publishedAt.slice(0, 4)] : [], tag: tags, author: authors };
+  return Object.fromEntries(Object.entries(values).filter(([, list]) => list.length).map(([id, list]) => [id, list.map((value) => value.trim())]));
 }

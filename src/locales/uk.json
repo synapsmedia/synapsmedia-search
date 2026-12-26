@@ -5,5 +5,9 @@
   "authors": "Автори",
   "tags": "Теги",
   "showMoreResults": "Показати більше результатів",
-  "noResults": "Збігів не знайдено"
+  "noResults": "Збігів не знайдено",
+  "newestFirst": "Спочатку нові",
+  "publishedIn": "Опубліковано у {year} році",
+  "filter": "Фільтр",
+  "removeFilter": "Прибрати фільтр"
 }

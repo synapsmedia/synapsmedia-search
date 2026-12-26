@@ -169,6 +169,7 @@ await index.addCustomRecord(pagefindRecord({
   text: 'The post as plain text',
   language: 'en',          // the site's, the same for every record
   excerpt: post.custom_excerpt, image: post.feature_image, visibility: post.visibility,
+  publishedAt: post.published_at, // visitors can filter by year, and sort by date
   tags: ['News'],          // names of its public tags: searching for one finds its posts
   authors: ['Ada', 'Ben'], // leave out when the site has a single author
 }));
@@ -197,6 +198,8 @@ What `pagefindRecord()` takes care of, so that you don't have to:
   knowledge of its endings: `kitap` finds "kitaplar", but `kitaplar` doesn't find "kitap".
 - Pagefind searches all metadata. Kind and visibility are filters instead.
 - Pagefind silently drops a record without text, such as a tag.
+- A post's year, tags and authors become filters (see [Filters](#filters)). An index made before that keeps
+  working, without them.
 
 An index Pagefind made from a site's HTML works too, with all its pages listed as posts.
 
@@ -210,7 +213,8 @@ each in its own folder, and name the folders in `indexes.json` next to them:
 { "indexes": ["2025-a1b2/", "2026-c3d4/"] }
 ```
 
-Then an edited post means one smaller rebuild. Each index costs visitors some extra
+Divide the posts by date and name the newest index first: the dialog lists "Newest first" in that
+order. Then an edited post means one smaller rebuild. Each index costs visitors some extra
 download, and results are ranked within their own index, so use as few as you can.
 
 `indexes.json` is useful for one index too: put every build in a new folder, then
@@ -264,6 +268,18 @@ From JavaScript: `config.layout`, `config.tokens` (`{ radius: '0' }`), and `conf
 A layout that shows images asks the adapter for those of just the results on screen
 ([`resolveImages`](#writing-an-adapter)), when they didn't come with the results.
 
+## Filters
+
+Visitors can narrow the results without leaving the search field. What they type may be offered as a filter: after
+`ghost 2026` comes a grey "Published in 2026 (12)". Tab or a tap accepts it, and it becomes a pill before the text.
+Backspace at the start of the text selects the last pill, and once more removes it. Tags and authors in the results
+have a "+ Filter" button, and posts a "Newest first". Two values of the same kind mean either of them, different kinds
+all apply.
+
+Nothing shows until a filter would leave results, so there is nothing to turn on. It takes an adapter that supports it:
+`pagefind` does, with an index that has dates, tags and authors; `ghost` doesn't, since Ghost's own search index has
+none of those.
+
 ## Writing an adapter
 
 ```ts
@@ -283,6 +299,19 @@ Return sections with the ids `posts`, `pages`, `tags` or `authors`; the
 dialog names them. Give items a `visibility` and the dialog shows the badge.
 A section of your own can bring its own `label`. `ctx.t(key, fallback)` gives
 a string in the visitor's language.
+
+To support [filters](#filters), return any of these; the dialog does the rest:
+
+| In the answer | |
+|---|---|
+| `suggestion` | The filter to offer for the end of what is typed: `{ id: 'year', value: '2026', count: 12, query: 'ghost' }`, where `query` is the text that stays. Leave it out when it wouldn't leave results |
+| `filter` on a tag or an author | Adds the "+ Filter" button: `{ id: 'tag', value: 'news', label: 'News' }` |
+| `canSortByDate` on a section | Adds "Newest first" |
+
+`ctx.filters` has what the visitor chose, as `{ id, value }`: values with the same `id` are alternatives, different ids
+all apply. With filters, the query can be empty. `ctx.newestFirst` asks for results by date. The dialog has words and
+icons for `year`, `tag` and `author`; a filter of your own needs a `label`, and can have an `image`. An adapter is only
+asked for filters it offered. If it can't apply one after all, it should throw, not leave it out.
 
 For a loader to create your adapter, publish it as an ES module that exports
 `createAdapter(options, env)`. `env` holds the site's URL (`siteUrl`), the URL and
@@ -312,7 +341,8 @@ No adapter at all works too. Answer the `sm-search:query` event:
 
 ```js
 document.querySelector('sm-search').addEventListener('sm-search:query', (e) => {
-  e.detail.respondWith(myOwnSearch(e.detail.query));
+  const { query, filters, newestFirst } = e.detail;
+  e.detail.respondWith(myOwnSearch(query, filters, newestFirst));
 });
 ```
 

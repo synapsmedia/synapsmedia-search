@@ -5,5 +5,9 @@
   "authors": "Autori",
   "tags": "Tagi",
   "showMoreResults": "Rādīt vairāk rezultātu",
-  "noResults": "Nav atrasta neviena atbilstība"
+  "noResults": "Nav atrasta neviena atbilstība",
+  "newestFirst": "Vispirms jaunākie",
+  "publishedIn": "Publicēts {year}. gadā",
+  "filter": "Filtrēt",
+  "removeFilter": "Noņemt filtru"
 }

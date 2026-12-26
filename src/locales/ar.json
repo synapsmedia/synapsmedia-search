@@ -5,5 +5,9 @@
   "authors": "الكتّاب",
   "tags": "الوسوم",
   "showMoreResults": "اظهر المزيد من النتائج",
-  "noResults": "لا يوجد نتائج مطابقة"
+  "noResults": "لا يوجد نتائج مطابقة",
+  "newestFirst": "الأحدث أولاً",
+  "publishedIn": "نُشر في {year}",
+  "filter": "تصفية",
+  "removeFilter": "إزالة عامل التصفية"
 }

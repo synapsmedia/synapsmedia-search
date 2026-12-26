@@ -3,7 +3,7 @@ import { appendHighlighted } from './highlight';
 
 export type ItemRenderer = (item: SearchItem, query: string, labels: SynapsMediaSearchLabels) => Node;
 
-function initial(name: string): string {
+export function initial(name: string): string {
   return (name || '?').trim().charAt(0).toUpperCase() || '?';
 }
 
@@ -32,6 +32,14 @@ export function syncParts(root: ParentNode, exposed: boolean): void {
     setPart(el, el.getAttribute('part') ?? el.getAttribute('data-part')!);
     if (!exposed) el.removeAttribute('part');
   });
+}
+
+/** "+ Filter" at the end of a tag's or an author's line. */
+function appendFilterButton(line: HTMLElement, item: SearchItem, labels: SynapsMediaSearchLabels): void {
+  if (!item.filter) return;
+  const button = h('button', 'item-filter', { type: 'button', tabindex: '-1' });
+  button.textContent = `+ ${labels.filter}`;
+  line.appendChild(button);
 }
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, part: string | string[], attrs?: Record<string, string>): HTMLElementTagNameMap[K] {
@@ -120,7 +128,7 @@ function ghostSizes(url: string): string | null {
 }
 
 /** Default renderer for authors: avatar (or initial) + name. */
-export const renderAuthorItem: ItemRenderer = (item) => {
+export const renderAuthorItem: ItemRenderer = (item, _query, labels) => {
   const a = h('a', ['item', 'item-author'], { href: item.url });
   a.dataset.itemId = item.id;
 
@@ -136,12 +144,13 @@ export const renderAuthorItem: ItemRenderer = (item) => {
   const title = h('h4', 'item-title');
   title.textContent = item.title;
   a.appendChild(title);
+  appendFilterButton(a, item, labels);
 
   return a;
 };
 
 /** Default renderer for tags: "#" prefix + name (+ optional post count, from meta.count). */
-export const renderTagItem: ItemRenderer = (item) => {
+export const renderTagItem: ItemRenderer = (item, _query, labels) => {
   const a = h('a', ['item', 'item-tag'], { href: item.url });
   a.dataset.itemId = item.id;
 
@@ -159,6 +168,7 @@ export const renderTagItem: ItemRenderer = (item) => {
     countEl.textContent = String(count);
     a.appendChild(countEl);
   }
+  appendFilterButton(a, item, labels);
 
   return a;
 };

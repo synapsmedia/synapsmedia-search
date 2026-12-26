@@ -5,5 +5,9 @@
   "authors": "Autorzy",
   "tags": "Tagi",
   "showMoreResults": "Pokaż więcej wyników",
-  "noResults": "Nie znaleziono dopasowań"
+  "noResults": "Nie znaleziono dopasowań",
+  "newestFirst": "Od najnowszych",
+  "publishedIn": "Opublikowano w {year}",
+  "filter": "Filtr",
+  "removeFilter": "Usuń filtr"
 }

@@ -5,5 +5,9 @@
   "authors": "Autorid",
   "tags": "Sildid",
   "showMoreResults": "Näita rohkem tulemusi",
-  "noResults": "Vasteid ei leitud"
+  "noResults": "Vasteid ei leitud",
+  "newestFirst": "Uuemad enne",
+  "publishedIn": "Avaldatud {year}",
+  "filter": "Filtreeri",
+  "removeFilter": "Eemalda filter"
 }

@@ -13,5 +13,9 @@
   "error": "Bir sorun oluştu. Lütfen tekrar deneyin.",
   "membersOnly": "Yalnızca üyelere",
   "paidMembersOnly": "Yalnızca ücretli üyelere",
-  "untitled": "Başlıksız"
+  "untitled": "Başlıksız",
+  "newestFirst": "Önce en yeniler",
+  "publishedIn": "{year} yılında yayımlananlar",
+  "filter": "Filtrele",
+  "removeFilter": "Filtreyi kaldır"
 }

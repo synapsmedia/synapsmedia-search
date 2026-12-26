@@ -5,5 +5,9 @@
   "authors": "Ùghdaran",
   "tags": "Tagaichean",
   "showMoreResults": "Seall barrachd thoraidhean",
-  "noResults": "Cha deach dad a lorg a fhreagras ris na lorg thu"
+  "noResults": "Cha deach dad a lorg a fhreagras ris na lorg thu",
+  "newestFirst": "An fheadhainn as ùire an toiseach",
+  "publishedIn": "Air fhoillseachadh ann an {year}",
+  "filter": "Criathraich",
+  "removeFilter": "Thoir air falbh a’ chriathrag"
 }

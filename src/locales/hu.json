@@ -5,5 +5,9 @@
   "authors": "Szerzők",
   "tags": "Címkék",
   "showMoreResults": "További találatok megjelenítése",
-  "noResults": "Nincs találat"
+  "noResults": "Nincs találat",
+  "newestFirst": "Legújabbak elöl",
+  "publishedIn": "Megjelent: {year}",
+  "filter": "Szűrő",
+  "removeFilter": "Szűrő eltávolítása"
 }
