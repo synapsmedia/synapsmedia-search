@@ -1,3 +1,10 @@
+# [0.9.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.8.0...v0.9.0) (2026-12-26)
+
+
+### Features
+
+* filters in the search field, and newest first ([#16](https://github.com/synapsmedia/synapsmedia-search/issues/16)) ([a653bde](https://github.com/synapsmedia/synapsmedia-search/commit/a653bde510d93f82683d70d95ffb2c2e3ba04984))
+
 # [0.8.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 
