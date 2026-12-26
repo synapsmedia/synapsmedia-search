@@ -57,6 +57,8 @@ const contextFor = (instance: SynapsMediaSearchElement): SearchContext => ({
   signal: new AbortController().signal,
   locale: instance.locale,
   dir: instance.dir,
+  filters: [],
+  newestFirst: false,
   element: instance,
   t: (key, fallback) => instance.t(key, fallback),
 });

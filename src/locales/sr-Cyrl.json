@@ -5,5 +5,9 @@
   "authors": "Аутори",
   "tags": "Tag-ови",
   "showMoreResults": "Прикажите више резултата",
-  "noResults": "Нема резултата"
+  "noResults": "Нема резултата",
+  "newestFirst": "Прво најновије",
+  "publishedIn": "Објављено {year}.",
+  "filter": "Филтер",
+  "removeFilter": "Уклони филтер"
 }

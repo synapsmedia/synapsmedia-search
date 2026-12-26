@@ -5,5 +5,9 @@
   "authors": "Müəlliflər",
   "tags": "Etiketlər",
   "showMoreResults": "Daha çox nəticə göstər",
-  "noResults": "Uyğunluq tapılmadı"
+  "noResults": "Uyğunluq tapılmadı",
+  "newestFirst": "Əvvəlcə ən yenilər",
+  "publishedIn": "{year}-ci ildə dərc olunub",
+  "filter": "Filtrlə",
+  "removeFilter": "Filtri sil"
 }

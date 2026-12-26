@@ -5,5 +5,9 @@
   "authors": "Autoreak",
   "tags": "Etiketak",
   "showMoreResults": "Erakutsi emaitza gehiago",
-  "noResults": "Ez da bat datorren ezer topatu"
+  "noResults": "Ez da bat datorren ezer topatu",
+  "newestFirst": "Berrienak lehenengo",
+  "publishedIn": "{year}. urtean argitaratua",
+  "filter": "Iragazi",
+  "removeFilter": "Kendu iragazkia"
 }

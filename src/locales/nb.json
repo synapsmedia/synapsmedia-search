@@ -5,5 +5,9 @@
   "authors": "Forfattere",
   "tags": "Etiketter",
   "showMoreResults": "Vis flere resultater",
-  "noResults": "Ingen treff funnet"
+  "noResults": "Ingen treff funnet",
+  "newestFirst": "Nyeste først",
+  "publishedIn": "Publisert i {year}",
+  "filter": "Filter",
+  "removeFilter": "Fjern filter"
 }

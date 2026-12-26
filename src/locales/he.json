@@ -6,5 +6,9 @@
   "authors": "מחברים",
   "tags": "תגיות",
   "showMoreResults": "הצגת תוצאות נוספות",
-  "noResults": "לא נמצאו התאמות"
+  "noResults": "לא נמצאו התאמות",
+  "newestFirst": "החדשים תחילה",
+  "publishedIn": "פורסם בשנת {year}",
+  "filter": "סינון",
+  "removeFilter": "הסרת הסינון"
 }

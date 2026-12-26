@@ -5,5 +5,9 @@
   "authors": "作者",
   "tags": "标签",
   "showMoreResults": "显示更多结果",
-  "noResults": "未找到匹配项"
+  "noResults": "未找到匹配项",
+  "newestFirst": "最新优先",
+  "publishedIn": "{year} 年发布",
+  "filter": "筛选",
+  "removeFilter": "移除筛选"
 }

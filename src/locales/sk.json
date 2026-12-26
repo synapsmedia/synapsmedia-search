@@ -5,5 +5,9 @@
   "authors": "Autori",
   "tags": "Tagy",
   "showMoreResults": "Zobraziť viac výsledkov",
-  "noResults": "Nenašli sa žiadne výsledky"
+  "noResults": "Nenašli sa žiadne výsledky",
+  "newestFirst": "Od najnovších",
+  "publishedIn": "Publikované v roku {year}",
+  "filter": "Filter",
+  "removeFilter": "Odstrániť filter"
 }

@@ -89,6 +89,7 @@ const TOKENS: readonly Token[] = [
   ['max-height', '70vh'],                        // sm:max-h-[70vh]
   ['mobile-max-height', 'calc(100vh - 172px)'],
   ['radius', r(0.8)],                            // rounded-lg
+  ['filter-radius', '999px'],                    // pills
   ['button-radius', r(0.4)],                     // rounded
   ['icon-size', r(1.6)],                         // w-4 h-4
   ['clear-icon-size', r(1.1)],                   // w-[1.1rem]
@@ -294,7 +295,8 @@ export const DIALOG_STYLES = /* css */ `
 
   button[data-part='cancel'] {
     flex: none;
-    margin-inline-start: var(--_sms-gap);
+    margin-inline-start: auto;
+    padding-inline-start: var(--_sms-gap);
     font-size: var(--_sms-small-font-size);
     color: var(--_sms-secondary);
   }
@@ -316,6 +318,139 @@ export const DIALOG_STYLES = /* css */ `
   }
   [data-part='spinner'] .track { fill: var(--_sms-spinner-track); }
   [data-part='spinner'] .arc { fill: var(--_sms-spinner-fg); }
+
+  /* ---- filters, in the search field ---- */
+
+  /* Chips and text wrap like words, onto as many lines as they need. */
+  [data-part='filters'] {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ${r(1)} ${r(0.6)};
+    min-width: 0;
+  }
+  .sms-entry {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-width: min(100%, ${r(9)});
+  }
+  /* Stretched over the header it would cover the chips on the line above. */
+  .has-filters input[data-part='input'] {
+    margin: 0;
+    padding: 0;
+  }
+  [data-part='filter-or'] {
+    font-size: var(--_sms-small-font-size);
+    color: var(--_sms-muted);
+  }
+  button:is([data-part~='filter'], [data-part='filter-offer'], [data-part='item-filter'], [data-part='sort']) {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  button[data-part~='filter'] {
+    display: inline-flex;
+    align-items: center;
+    gap: ${r(0.5)};
+    max-width: 100%;
+    margin-block: ${r(-0.4)};
+    padding: ${r(0.2)} ${r(1)};
+    border-radius: var(--_sms-filter-radius);
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    font-size: var(--_sms-small-font-size);
+    line-height: var(--_sms-line-height);
+    color: var(--_sms-title-fg);
+    white-space: nowrap;
+    outline: none;
+  }
+  button[data-part~='filter'] > span { overflow: hidden; text-overflow: ellipsis; }
+  [data-part~='filter-icon'] {
+    flex: none;
+    display: inline-flex;
+    opacity: .6;
+  }
+  [data-part~='filter-icon'] svg { width: 1em; height: 1em; }
+  [data-part~='filter-icon-author'] {
+    align-items: center;
+    justify-content: center;
+    width: 1.4em;
+    height: 1.4em;
+    margin-inline-start: ${r(-0.6)};
+    border-radius: 50%;
+    object-fit: cover;
+    background: color-mix(in srgb, currentColor 25%, transparent);
+    line-height: 1;
+    opacity: 1;
+  }
+  button[data-part~='filter']:hover { color: var(--_sms-button-hover-fg); }
+  /* Backspace comes here first: selected, about to go. */
+  button[data-part~='filter']:focus { background: var(--_sms-fg); color: var(--_sms-bg); }
+  .sms-short { display: none; }
+  @media (max-width: 639px) {
+    .sms-short { display: inline; }
+    .sms-long { display: none; }
+  }
+
+  button[data-part='filter-offer'] {
+    flex: 0 9 auto; /* gives way to what the visitor types */
+    display: flex;
+    align-items: center;
+    gap: ${r(0.8)};
+    min-width: 0;
+    margin-inline-start: ${r(0.8)};
+    font-size: var(--_sms-small-font-size);
+    color: var(--_sms-muted);
+    white-space: nowrap;
+    animation: sms-fadein var(--_sms-duration);
+  }
+  button[data-part='filter-offer'] > span { overflow: hidden; text-overflow: ellipsis; }
+  button[data-part='filter-offer']:hover { color: var(--_sms-secondary); }
+  [data-part='filter-key'] {
+    flex: none;
+    padding: 0 ${r(0.5)};
+    border: 1px solid var(--_sms-border-hover);
+    border-radius: var(--_sms-button-radius);
+    font: inherit;
+    font-size: var(--_sms-section-title-font-size);
+  }
+  /* No Tab key: the offer looks like the button it is. */
+  @media (hover: none) {
+    [data-part='filter-key'] { display: none; }
+    button[data-part='filter-offer']::before { content: '+'; margin-inline-end: ${r(-0.4)}; }
+    button[data-part='filter-offer'] {
+      margin-block: ${r(-0.4)};
+      padding: ${r(0.2)} ${r(1)};
+      border: 1px dashed var(--_sms-border-hover);
+      border-radius: var(--_sms-filter-radius);
+    }
+  }
+
+  button[data-part='item-filter'] {
+    flex: none;
+    margin-inline-start: auto;
+    padding-inline-start: var(--_sms-gap);
+    font-size: var(--_sms-small-font-size);
+    color: var(--_sms-muted);
+  }
+  button[data-part='item-filter']:hover { color: var(--_sms-fg); }
+
+  button[data-part='sort'] {
+    float: inline-end;
+    text-transform: none;
+    font-weight: 400;
+    color: var(--_sms-muted);
+  }
+  button[data-part='sort']:hover { color: var(--_sms-fg); }
+  button[data-part='sort'][aria-pressed='true'] { font-weight: var(--_sms-section-title-weight); color: var(--_sms-fg); }
+  button[data-part='sort']:focus-visible { outline: 2px solid var(--_sms-secondary); outline-offset: 2px; }
 
   /* ---- results ---- */
 

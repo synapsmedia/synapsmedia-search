@@ -6,5 +6,9 @@
   "authors": "Autori",
   "tags": "Etichete",
   "showMoreResults": "Afișează mai multe rezultate",
-  "noResults": "Nu s-au găsit rezultate"
+  "noResults": "Nu s-au găsit rezultate",
+  "newestFirst": "Cele mai noi primele",
+  "publishedIn": "Publicat în {year}",
+  "filter": "Filtru",
+  "removeFilter": "Elimină filtrul"
 }

@@ -5,5 +5,9 @@
   "authors": "Forfattere",
   "tags": "Tags",
   "showMoreResults": "Vis flere resultater",
-  "noResults": "Ingen resultater fundet"
+  "noResults": "Ingen resultater fundet",
+  "newestFirst": "Nyeste først",
+  "publishedIn": "Udgivet i {year}",
+  "filter": "Filter",
+  "removeFilter": "Fjern filter"
 }

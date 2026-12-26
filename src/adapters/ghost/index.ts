@@ -197,6 +197,8 @@ export class GhostAdapter implements SearchAdapter {
   }
 
   async search(query: string, ctx: SearchContext): Promise<SearchResponse> {
+    // Chosen before another adapter fell back to this one. Results that ignore them would be wrong.
+    if (ctx.filters.length) throw new Error("Ghost's own search has no filters");
     await this.init(ctx);
     await this.#ready;
 

@@ -12,6 +12,7 @@ import type {
 } from './types';
 import { cleanStrings, DEFAULT_LABELS, dirForLocale } from './i18n';
 import { DIALOG_STYLES, LAYOUTS } from './dialog-styles';
+import { FieldFilters } from './filters';
 import { lockBodyScroll, unlockBodyScroll } from './scroll-lock';
 import { defaultRendererFor, replacePart, setItemImage, setPart, syncParts, type ItemRenderer } from './render';
 import { findTemplate, renderFromTemplate } from './templates';
@@ -71,6 +72,8 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #clearBtn!: HTMLButtonElement;
   #cancelBtn!: HTMLButtonElement;
   #resultsEl!: HTMLElement;
+  #filters!: FieldFilters;
+  #newestFirst = false;
   #fieldEl!: HTMLElement;
   #footerSlot!: HTMLElement;
   #boxEl!: HTMLElement;
@@ -252,7 +255,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   refresh(): void {
-    if (this.#query) this.#runQuery(this.#query, 0);
+    if (this.#query || this.#filters.chosen.length) this.#runQuery(this.#query, 0);
   }
 
   // ---- lifecycle --------------------------------------------------------
@@ -275,7 +278,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
       if (newValue !== null) this.#onOpen();
       else this.#onClose();
     } else if (name === 'placeholder') {
-      this.#input.placeholder = newValue || this.#labels.searchPlaceholder;
+      this.#syncValueUi();
     } else if (name === 'locale') {
       this.#dialog.setAttribute('dir', this.dir);
     }
@@ -343,6 +346,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     clearBtn.setAttribute('aria-label', this.#labels.clearSearch);
     clearBtn.addEventListener('click', () => {
       this.#input.value = '';
+      this.#filters.clear();
       this.#onInput();
       this.#input.focus();
     });
@@ -362,7 +366,16 @@ export class SynapsMediaSearchElement extends HTMLElement {
     input.addEventListener('input', () => this.#onInput());
     input.addEventListener('keydown', (e) => this.#onInputKeydown(e));
     this.#input = input;
-    field.appendChild(input);
+    this.#filters = new FieldFilters({
+      input,
+      onChange: () => {
+        this.#syncValueUi();
+        this.#runQuery(input.value, 0);
+      },
+    });
+    field.append(this.#filters.element);
+    // The input doesn't fill the field while there are filters: the empty rest is still its own.
+    field.addEventListener('click', (e) => !(e.target as Element).closest('button') && input.focus());
 
     const spinner = document.createElement('span');
     setPart(spinner, 'spinner');
@@ -420,12 +433,13 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #updateLabels() {
     this.#labels = { ...DEFAULT_LABELS, ...this.#translations, ...this.#siteLabels, ...this.#pageLabels };
     if (!this.#input) return;
-    this.#input.placeholder = this.getAttribute('placeholder') || this.#labels.searchPlaceholder;
+    this.#syncValueUi();
     this.#input.setAttribute('aria-label', this.#labels.searchPlaceholder);
     this.#boxEl.setAttribute('aria-label', this.#labels.searchPlaceholder);
     this.#resultsEl.setAttribute('aria-label', this.#labels.results);
     this.#clearBtn.setAttribute('aria-label', this.#labels.clearSearch);
     this.#cancelBtn.textContent = this.#labels.cancel;
+    this.#filters.setLabels(this.#labels, this.locale);
     // Section names, badges and messages on screen follow too.
     if (this.#lastResponse) this.#render();
   }
@@ -507,13 +521,16 @@ export class SynapsMediaSearchElement extends HTMLElement {
   // ---- input / query --------------------------------------------------
 
   #onInput() {
+    this.#filters.suggest(null);
     this.#syncValueUi();
     this.#runQuery(this.#input.value, this.debounce);
   }
 
   /** Clear button in place of the search icon, and the header shadow, once there's a query. */
   #syncValueUi() {
-    const hasValue = this.#input.value.length > 0;
+    const hasFilters = this.#filters.chosen.length > 0;
+    const hasValue = this.#input.value.length > 0 || hasFilters;
+    this.#input.placeholder = hasFilters ? '' : this.getAttribute('placeholder') || this.#labels.searchPlaceholder;
     this.#clearBtn.hidden = !hasValue;
     this.#fieldEl.classList.toggle('has-value', hasValue);
   }
@@ -547,7 +564,8 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (this.#debounceTimer) clearTimeout(this.#debounceTimer);
     this.#debounceTimer = null;
 
-    if (query.trim().length < this.minQueryLength) {
+    if (query.trim().length < this.minQueryLength && !this.#filters.chosen.length) {
+      this.#newestFirst = false;
       this.#abort?.abort();
       this.#spinner.hidden = true;
       this.#lastResponse = null;
@@ -584,6 +602,8 @@ export class SynapsMediaSearchElement extends HTMLElement {
       let responsePromise: Promise<SearchResponse> | undefined;
       emit(this, 'query', {
         query,
+        filters: ctx.filters,
+        newestFirst: ctx.newestFirst,
         respondWith: (p: Promise<SearchResponse>) => {
           responsePromise = p;
         },
@@ -598,6 +618,9 @@ export class SynapsMediaSearchElement extends HTMLElement {
       if (seq !== this.#requestSeq || controller.signal.aborted) return;
 
       this.#lastResponse = response;
+      // Only for what is in the field now: the visitor may have typed on.
+      this.#filters.suggest(this.#input.value === query ? response.suggestion : null);
+      syncParts(this.#fieldEl, !this.#ownerLayout);
       this.#shown.clear();
       for (const section of response.sections) this.#shown.set(section.id, Math.min(section.items.length, this.pageSize));
       this.#render();
@@ -614,7 +637,15 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #context(signal: AbortSignal): SearchContext {
-    return { signal, locale: this.locale, dir: this.dir, element: this, t: (key, fallback) => this.t(key, fallback) };
+    return {
+      signal,
+      locale: this.locale,
+      dir: this.dir,
+      filters: this.#filters.chosen,
+      newestFirst: this.#newestFirst,
+      element: this,
+      t: (key, fallback) => this.t(key, fallback),
+    };
   }
 
   // ---- rendering --------------------------------------------------------
@@ -681,6 +712,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
       setPart(title, 'section-title');
       title.textContent = label;
       sectionEl.appendChild(title);
+      if (section.canSortByDate) title.appendChild(this.#sortButton());
     }
 
     visible.forEach((item, idx) => {
@@ -709,6 +741,19 @@ export class SynapsMediaSearchElement extends HTMLElement {
     }
 
     this.#resultsEl.appendChild(sectionEl);
+  }
+
+  #sortButton(): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    setPart(button, 'sort');
+    button.textContent = this.#labels.newestFirst;
+    button.setAttribute('aria-pressed', String(this.#newestFirst));
+    button.addEventListener('click', () => {
+      this.#newestFirst = !this.#newestFirst;
+      this.refresh();
+    });
+    return button;
   }
 
   #renderItem(item: SearchItem, _position: number): Node {
@@ -824,6 +869,12 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (!anchor) return;
     const found = this.#flat.find((f) => f.item.id === anchor.dataset.itemId);
     if (!found) return;
+    if (found.item.filter && (e.target as Element).closest('[data-part="item-filter"]')) {
+      // What was typed led to this line, so it goes with it.
+      e.preventDefault();
+      this.#filters.add(found.item.filter, '');
+      return;
+    }
     const prevented = this.#select(found.item, found.position);
     if (prevented) e.preventDefault();
   }

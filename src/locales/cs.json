@@ -5,5 +5,9 @@
   "authors": "Autoři",
   "tags": "Štítky",
   "showMoreResults": "Zobrazit více výsledků",
-  "noResults": "Nenalezeno"
+  "noResults": "Nenalezeno",
+  "newestFirst": "Od nejnovějších",
+  "publishedIn": "Publikováno v roce {year}",
+  "filter": "Filtr",
+  "removeFilter": "Odebrat filtr"
 }

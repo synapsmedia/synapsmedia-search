@@ -5,5 +5,9 @@
   "authors": "Avtorji",
   "tags": "Oznake",
   "showMoreResults": "Prikaži več rezultatov",
-  "noResults": "Ni najdenih zadetkov"
+  "noResults": "Ni najdenih zadetkov",
+  "newestFirst": "Najprej najnovejši",
+  "publishedIn": "Objavljeno leta {year}",
+  "filter": "Filter",
+  "removeFilter": "Odstrani filter"
 }

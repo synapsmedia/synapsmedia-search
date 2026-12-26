@@ -5,5 +5,9 @@
   "authors": "نویسندگان",
   "tags": "برچسب‌ها",
   "showMoreResults": "نمایش نتایج بیشتر",
-  "noResults": "موردی یافت نشد"
+  "noResults": "موردی یافت نشد",
+  "newestFirst": "ابتدا جدیدترین",
+  "publishedIn": "منتشرشده در {year}",
+  "filter": "فیلتر",
+  "removeFilter": "حذف فیلتر"
 }

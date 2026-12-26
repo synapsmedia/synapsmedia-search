@@ -1,6 +1,7 @@
-import type { AdapterEnv, HighlightRanges, LoadMoreResult, SearchAdapter, SearchContext, SearchItem, SearchResponse, SearchSection } from '../../core/types';
+import type { AdapterEnv, FilterSuggestion, FilterValue, HighlightRanges, LoadMoreResult, SearchAdapter, SearchContext, SearchItem, SearchResponse, SearchSection } from '../../core/types';
 import { fold, matchRanges, trimExcerptToMatch } from '../../core/highlight';
 import { markDotlessI, showDotlessI } from './record';
+import { filterCandidates, type FilterCounts } from './suggest';
 
 /**
  * Adapter for a Pagefind index (https://pagefind.app): full-text search from static
@@ -13,6 +14,9 @@ import { markDotlessI, showDotlessI } from './record';
  * A folder can also hold several indexes, searched as one: `indexes.json` names their
  * folders, `{ "indexes": ["a1b2/", "c3d4/"] }`. Whoever builds them can then rebuild one part
  * of a large site, and can put each build in a new folder: only `indexes.json` changes in place.
+ * Divide the posts by date, and name the index with the newest first: "Newest first" follows that order.
+ *
+ * Records with a date, tags and authors can be filtered by them (see suggest.ts).
  *
  * Falls back to Ghost's own search when the index can't be loaded or searched. The Ghost
  * adapter is downloaded only then.
@@ -43,19 +47,28 @@ interface PagefindResult {
   data(): Promise<PagefindData>;
 }
 interface PagefindModule {
-  options(options: { ranking?: { metaWeights?: Record<string, number> } }): Promise<void>;
+  options(options: IndexOptions): Promise<void>;
   init(): Promise<void>;
-  mergeIndex(folder: string, options: { ranking?: { metaWeights?: Record<string, number> } }): Promise<void>;
-  search(query: string, options?: { filters?: Record<string, { any: string[] }> }): Promise<{
+  mergeIndex(folder: string, options: IndexOptions): Promise<void>;
+  /** Every filter of the index, with how many records have each value. */
+  filters(): Promise<FilterCounts>;
+  /** Without a query, all records that pass the filters. `filters` in the answer: how many of the results have each value. */
+  search(query: string | null, options?: { filters?: Where; sort?: Record<string, 'asc' | 'desc'> }): Promise<{
     results: PagefindResult[];
-    totalFilters: Record<string, unknown>;
+    filters: FilterCounts;
   }>;
 }
+interface IndexOptions {
+  ranking?: { metaWeights?: Record<string, number> };
+  /** A filter that all of an index's records get. */
+  mergeFilter?: Record<string, string>;
+}
+type Where = Record<string, { any: string[] }>;
 
 const SECTIONS = [
-  { id: 'authors', kinds: ['author'] },
-  { id: 'tags', kinds: ['tag'] },
-  { id: 'posts', kinds: ['post', 'page'] },
+  { id: 'authors', kind: 'author' },
+  { id: 'tags', kind: 'tag' },
+  { id: 'posts' },
 ];
 
 /**
@@ -66,10 +79,14 @@ const SECTIONS = [
  */
 const META_WEIGHTS = { title: 10, excerpt: 3, tags: 3, authors: 2, image: 0 };
 
+/** The kinds listed as posts: those that filters and dates are about. */
+const POSTS = ['post', 'page'];
+
 /** Matched results whose text hasn't been downloaded yet, per section. */
 interface Pending {
   query: string;
-  results: PagefindResult[];
+  /** By date, a group per index, since strays are a matter of one index (see isStray). Else one group. */
+  groups: PagefindResult[][];
 }
 
 export class PagefindAdapter implements SearchAdapter {
@@ -80,6 +97,8 @@ export class PagefindAdapter implements SearchAdapter {
   #fallback: SearchAdapter | null = null;
   #ctx: SearchContext | null = null;
   #pending = new Map<string, Pending>();
+  #counts?: Promise<FilterCounts>;
+  #parts = 1;
 
   get name(): string {
     return this.#fallback?.name ?? 'pagefind';
@@ -102,10 +121,15 @@ export class PagefindAdapter implements SearchAdapter {
   async #start(): Promise<PagefindModule> {
     const [main, ...others] = await this.#folders();
     const pagefind = (await import(/* @vite-ignore */ `${main}pagefind.js`)) as PagefindModule;
-    const options = { ranking: { metaWeights: META_WEIGHTS } };
-    await pagefind.options(options);
+    const ranking = { metaWeights: META_WEIGHTS };
+    await pagefind.options({ ranking });
     await pagefind.init();
-    await Promise.all(others.map((folder) => pagefind.mergeIndex(folder, options)));
+    if (others.length) {
+      // Pagefind only ranks across indexes. To list them one after the other, `part` tells them apart.
+      await pagefind.options({ mergeFilter: { part: '0' } });
+      await Promise.all(others.map((folder, i) => pagefind.mergeIndex(folder, { ranking, mergeFilter: { part: String(i + 1) } })));
+      this.#parts += others.length;
+    }
     return pagefind;
   }
 
@@ -146,7 +170,7 @@ export class PagefindAdapter implements SearchAdapter {
   async search(query: string, ctx: SearchContext): Promise<SearchResponse> {
     if (this.#fallback) return this.#fallback.search(query, ctx);
     try {
-      return { query, sections: await this.#searchIndex(query, ctx) };
+      return await this.#searchIndex(query, ctx);
     } catch (error) {
       // The index is broken or gone: Ghost's own search for the rest of the visit.
       if (ctx.signal.aborted || !(await this.#activateFallback(this.#ctx ?? ctx))) throw error;
@@ -154,47 +178,117 @@ export class PagefindAdapter implements SearchAdapter {
     }
   }
 
-  async #searchIndex(query: string, ctx: SearchContext): Promise<SearchSection[]> {
+  async #searchIndex(query: string, ctx: SearchContext): Promise<SearchResponse> {
     const pagefind = await this.#pagefind;
-    const found = await this.#find(pagefind, query);
+    const counts = await (this.#counts ??= pagefind.filters());
+    // The searches only read what is in memory by now, or the same pieces of the index.
+    const [found, offer, available] = await Promise.all([
+      this.#find(pagefind, query, ctx, counts),
+      this.#suggest(pagefind, query, ctx, counts).catch(() => undefined), // results matter more
+      this.#available(pagefind, ctx.filters, counts),
+    ]);
     ctx.signal.throwIfAborted(); // a newer query is running: don't download this one's results
 
-    const pending = new Map<string, Pending>(found.map(({ id, results }) => [id, { query, results }]));
+    const pending = new Map<string, Pending>(found.map(({ id, groups }) => [id, { query, groups }]));
     const pages = await Promise.all([...pending.values()].map((section) => this.#nextPage(section, pageSize(ctx))));
     ctx.signal.throwIfAborted();
 
     this.#pending = pending;
-    return found.map(({ id }, i) => ({ id, ...pages[i] }));
+    this.#offered = (kind, value) => !!available[kind]?.[value] && !ctx.filters.some((filter) => filter.id === kind && filter.value === value);
+    const sections = found.map(({ id }, i): SearchSection => ({
+      id,
+      items: pages[i].items.map((item) => this.#withFilter(item)),
+      hasMore: pages[i].hasMore,
+      canSortByDate: id === 'posts' && !!counts.year,
+    }));
+    return { query, sections, suggestion: offer };
   }
 
-  /** The matches of each section, best first. */
-  async #find(pagefind: PagefindModule, query: string): Promise<{ id: string; results: PagefindResult[] }[]> {
-    const term = markDotlessI(query);
-    const matches = (results: PagefindResult[]) => results.filter((result) => result.score > 0);
+  /** Whether a tag's or an author's line offers it as a filter. */
+  #offered: (kind: string, value: string) => boolean = () => false;
 
-    const responses = await Promise.all(
-      SECTIONS.map(({ kinds }) => pagefind.search(term, { filters: { kind: { any: kinds } } })),
+  #withFilter(item: SearchItem): SearchItem {
+    if (this.#offered(item.type, item.title)) item.filter = { id: item.type, value: item.title, image: item.image };
+    return item;
+  }
+
+  /** The matches of each section, best or newest first. */
+  async #find(pagefind: PagefindModule, query: string, ctx: SearchContext, counts: FilterCounts): Promise<{ id: string; groups: PagefindResult[][] }[]> {
+    const posts = async () => {
+      const byDate = counts.year && (ctx.newestFirst || !query.trim());
+      return { id: 'posts', groups: byDate ? await this.#newest(pagefind, query, ctx.filters, counts) : [await this.#posts(pagefind, query, ctx.filters, counts)] };
+    };
+    // Without a query, only posts pass the filters. An index without kinds, made from a site's HTML: everything is a post.
+    if (!query.trim() || !counts.kind) return [await posts()];
+    return Promise.all(SECTIONS.map(async ({ id, kind }) => (kind ? { id, groups: [await this.#matches(pagefind, query, { kind: { any: [kind] } })] } : posts())));
+  }
+
+  async #matches(pagefind: PagefindModule, query: string, filters: Where): Promise<PagefindResult[]> {
+    const { results } = await pagefind.search(query.trim() ? markDotlessI(query) : null, { filters });
+    // 0: only in an image's URL (see META_WEIGHTS).
+    return query.trim() ? results.filter((result) => result.score > 0) : results;
+  }
+
+  #posts(pagefind: PagefindModule, query: string, chosen: readonly FilterValue[], counts: FilterCounts): Promise<PagefindResult[]> {
+    return this.#matches(pagefind, query, whereOf(chosen, counts));
+  }
+
+  /** The posts by date, per index. In a sorted answer the scores say nothing, so the matches come from an unsorted one. */
+  async #newest(pagefind: PagefindModule, query: string, chosen: readonly FilterValue[], counts: FilterCounts): Promise<PagefindResult[][]> {
+    const matches = new Set((await this.#posts(pagefind, query, chosen, counts)).map(({ id }) => id));
+    const where = whereOf(chosen, counts);
+    const parts = await Promise.all(
+      Array.from({ length: this.#parts }, (_, i) =>
+        pagefind.search(query.trim() ? markDotlessI(query) : null, {
+          filters: this.#parts > 1 ? { ...where, part: { any: [String(i)] } } : where,
+          sort: { date: 'desc' },
+        }),
+      ),
     );
-    // An index without kinds, made from a site's HTML: everything is a post.
-    if (!responses.some((response) => 'kind' in response.totalFilters)) {
-      return [{ id: 'posts', results: matches((await pagefind.search(term)).results) }];
+    return parts.map(({ results }) => results.filter(({ id }) => matches.has(id)));
+  }
+
+  /** The best filter for the end of the query that leaves results, counted as accepting it would. */
+  async #suggest(pagefind: PagefindModule, query: string, { filters }: SearchContext, counts: FilterCounts): Promise<FilterSuggestion | undefined> {
+    for (const candidate of filterCandidates(query, counts, filters).slice(0, 3)) {
+      const { id, value, query: rest } = candidate;
+      const results = await this.#posts(pagefind, rest, [...filters.filter((filter) => filter.id !== id), candidate], counts);
+      // The best one is a stray only when they all are.
+      if (!results.length || (rest && !(await this.#load(results.slice(0, 1), rest)).length)) continue;
+      return { ...candidate, image: id === 'author' ? await this.#imageOf(pagefind, value) : undefined, count: results.length };
     }
-    return SECTIONS.map(({ id }, i) => ({ id, results: matches(responses[i].results) }));
+  }
+
+  async #imageOf(pagefind: PagefindModule, author: string): Promise<string | undefined> {
+    const results = await this.#matches(pagefind, author, { kind: { any: ['author'] } });
+    return (await this.#load(results.slice(0, 3), author)).find((item) => item.title === author)?.image;
+  }
+
+  /** The tags and authors that still have posts next to the other filters. */
+  async #available(pagefind: PagefindModule, chosen: readonly FilterValue[], counts: FilterCounts): Promise<FilterCounts> {
+    const of = async (id: string) => {
+      const others = chosen.filter((filter) => filter.id !== id);
+      return others.length ? (await pagefind.search(null, { filters: whereOf(others, counts) })).filters[id] : counts[id];
+    };
+    return { tag: await of('tag'), author: await of('author') };
   }
 
   /**
    * Takes at least a page of results (fewer when there are no more) from a section's pending
-   * ones, leaving out strays (see isStray). They score lower than real matches, so a whole
-   * batch of them means that only strays are left.
+   * ones, leaving out strays (see isStray). In a group those come after the real matches, so
+   * a whole batch of them means that only strays are left in it.
    */
   async #nextPage(pending: Pending, size: number): Promise<LoadMoreResult> {
     const items: SearchItem[] = [];
-    while (items.length < size && pending.results.length) {
-      const batch = await this.#load(pending.results.slice(0, size), pending.query);
-      pending.results = batch.length ? pending.results.slice(size) : [];
+    pending.groups = pending.groups.filter((group) => group.length);
+    while (items.length < size && pending.groups.length) {
+      const [group, ...others] = pending.groups;
+      const batch = await this.#load(group.slice(0, size), pending.query);
+      const rest = batch.length ? group.slice(size) : [];
+      pending.groups = rest.length ? [rest, ...others] : others;
       items.push(...batch);
     }
-    return { items, hasMore: pending.results.length > 0 };
+    return { items, hasMore: pending.groups.length > 0 };
   }
 
   /** The results with their text, without strays. One that can't be had is left out, unless that's all of them. */
@@ -237,8 +331,16 @@ export class PagefindAdapter implements SearchAdapter {
     if (this.#fallback) return this.#fallback.loadMore?.(sectionId, query, ctx) ?? { items: [], hasMore: false };
     const pending = this.#pending.get(sectionId);
     if (!pending || pending.query !== query) return { items: [], hasMore: false };
-    return this.#nextPage(pending, pageSize(ctx));
+    const { items, hasMore } = await this.#nextPage(pending, pageSize(ctx));
+    return { items: items.map((item) => this.#withFilter(item)), hasMore };
   }
+}
+
+/** The posts that pass these filters: one of the values of each. */
+function whereOf(chosen: readonly FilterValue[], counts: FilterCounts): Where {
+  const where: Where = counts.kind ? { kind: { any: POSTS } } : {};
+  for (const { id, value } of chosen) (where[id] ??= { any: [] }).any.push(value);
+  return where;
 }
 
 const withSlash = (url: string) => url.replace(/\/*$/, '/');
@@ -302,6 +404,7 @@ function matchedWords({ text, ranges }: Excerpt, { tags = '', authors = '' }: Pa
  */
 function isStray(words: string[], query: string): boolean {
   const plain = (word: string) => fold(word.normalize('NFC')).replaceAll('y', 'i');
+  if (!query.trim()) return false;
   const typed = plain(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const judged = (word: string) => /^[ -~\u2018-\u201d]*$/.test(word); // ASCII and curly quotes
   if (!words.length || !typed.every(judged)) return false;

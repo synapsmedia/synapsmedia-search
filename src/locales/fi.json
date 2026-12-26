@@ -5,5 +5,9 @@
   "authors": "Kirjoittajat",
   "tags": "Tunnisteet",
   "showMoreResults": "Näytä enemmän tuloksia",
-  "noResults": "Ei hakutuloksia"
+  "noResults": "Ei hakutuloksia",
+  "newestFirst": "Uusimmat ensin",
+  "publishedIn": "Julkaistu vuonna {year}",
+  "filter": "Suodata",
+  "removeFilter": "Poista suodatin"
 }

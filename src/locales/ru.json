@@ -5,5 +5,9 @@
   "authors": "Авторы",
   "tags": "Теги",
   "showMoreResults": "Показать больше результатов",
-  "noResults": "Совпадений не найдено"
+  "noResults": "Совпадений не найдено",
+  "newestFirst": "Сначала новые",
+  "publishedIn": "Опубликовано в {year} году",
+  "filter": "Фильтр",
+  "removeFilter": "Убрать фильтр"
 }

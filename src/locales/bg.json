@@ -5,5 +5,9 @@
   "authors": "Автори",
   "tags": "Етикети",
   "showMoreResults": "Още резултати",
-  "noResults": "Няма съвпадения"
+  "noResults": "Няма съвпадения",
+  "newestFirst": "Първо най-новите",
+  "publishedIn": "Публикувано през {year}",
+  "filter": "Филтър",
+  "removeFilter": "Премахване на филтъра"
 }

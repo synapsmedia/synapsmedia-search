@@ -5,5 +5,9 @@
   "authors": "作者",
   "tags": "標籤",
   "showMoreResults": "更多結果",
-  "noResults": "無相符結果"
+  "noResults": "無相符結果",
+  "newestFirst": "最新優先",
+  "publishedIn": "{year} 年發佈",
+  "filter": "篩選",
+  "removeFilter": "移除篩選"
 }
