@@ -1,3 +1,10 @@
+# [0.11.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* commands in the search field, with a message under it ([#18](https://github.com/synapsmedia/synapsmedia-search/issues/18)) ([91cef43](https://github.com/synapsmedia/synapsmedia-search/commit/91cef43e7f3bbfd226e5a1c541aea414b26b759c))
+
 # [0.10.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.9.0...v0.10.0) (2026-12-27)
 
 
