@@ -204,6 +204,12 @@ What `pagefindRecord()` takes care of, so that you don't have to:
 - A post's year, tags and authors become filters (see [Filters](#filters)). An index made before that keeps
   working, without them. Dates of posts need an index made with version 0.10 or later.
 
+To offer only some tags and authors as filters, name those: `filterBy: { tags: ['News'], authors: [] }`. Searching for the
+others still finds the post.
+
+If you only rebuild the index when the site changes, store `RECORD_FORMAT` (exported next to `pagefindRecord()`) with it:
+when a new version of this package has a higher one, build everything again.
+
 An index Pagefind made from a site's HTML works too, with all its pages listed as posts.
 
 ### Several indexes, and replacing one

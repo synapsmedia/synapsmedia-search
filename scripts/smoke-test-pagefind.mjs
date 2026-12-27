@@ -15,7 +15,7 @@
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
 import { chromium } from 'playwright';
-import { pagefindRecord } from '../dist/pagefind-record.js';
+import { pagefindRecord, RECORD_FORMAT } from '../dist/pagefind-record.js';
 import { GHOST_INDEX, GHOST_KEY, check, readDialog, startServer, trackBundles, type } from './test-server.mjs';
 
 const INDEX = '/files/search-index/'; // any folder
@@ -159,6 +159,16 @@ const details = (tab) => tab.evaluate(() => {
 });
 
 try {
+  console.log('0. records');
+  const source = { kind: 'post', url: '/a/', title: 'A', language: 'en', tags: ['News', 'Old'], authors: ['Ada', 'Ben'] };
+  const filtersFor = (filterBy) => { const { kind, visibility, ...rest } = pagefindRecord({ ...source, filterBy }).filters; return JSON.stringify(rest); };
+  check(filtersFor() === '{"tag":["News","Old"],"author":["Ada","Ben"]}', 'filters: every tag and author', filtersFor());
+  check(filtersFor({ tags: ['News'], authors: [] }) === '{"tag":["News"]}', 'only those in filterBy', filtersFor({ tags: ['News'], authors: [] }));
+  check(filtersFor({ authors: ['Ben'] }) === '{"tag":["News","Old"],"author":["Ben"]}', 'filterBy with authors only leaves the tags', filtersFor({ authors: ['Ben'] }));
+  const { meta } = pagefindRecord({ ...source, filterBy: { tags: [], authors: [] } });
+  check(meta.tags === 'News, Old' && meta.authors === 'Ada, Ben', 'the others still find the post', meta);
+  check(Number.isInteger(RECORD_FORMAT), 'RECORD_FORMAT is exported', RECORD_FORMAT);
+
   console.log('A. an index made with pagefindRecord()');
   const a = await openSite(siteFiles);
   check(a.beforeSearch.length === 0, 'nothing from the index or Ghost on page load', a.beforeSearch);

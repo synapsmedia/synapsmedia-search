@@ -4,6 +4,12 @@
  * (`@synapsmedia/search/pagefind-record`).
  */
 
+/**
+ * Goes up when `pagefindRecord()` makes different records from the same input. An indexer that
+ * only rebuilds what changed on the site should then build everything again.
+ */
+export const RECORD_FORMAT = 4;
+
 /** The kinds the dialog has a section for. */
 export type PagefindKind = 'post' | 'page' | 'tag' | 'author';
 
@@ -22,6 +28,11 @@ export interface PagefindSource {
   tags?: string[];
   /** A post's authors, by name. Leave them out on a site with a single author, whose name would find every post. */
   authors?: string[];
+  /**
+   * Which of the tags and authors visitors can filter by, by name; all of them by default. A
+   * search for the others still finds the post.
+   */
+  filterBy?: { tags?: string[]; authors?: string[] };
   image?: string | null;
   /** Ghost's visibility: the dialog shows its badge. Defaults to `public`. */
   visibility?: string | null;
@@ -107,7 +118,7 @@ export function pagefindRecord(source: PagefindSource): PagefindRecord {
   };
 }
 
-function filtersOf({ publishedAt, tags = [], authors = [] }: PagefindSource): Record<string, string[]> {
-  const values = { year: publishedAt ? [publishedAt.slice(0, 4)] : [], tag: tags, author: authors };
+function filtersOf({ publishedAt, filterBy, tags = [], authors = [] }: PagefindSource): Record<string, string[]> {
+  const values = { year: publishedAt ? [publishedAt.slice(0, 4)] : [], tag: filterBy?.tags ?? tags, author: filterBy?.authors ?? authors };
   return Object.fromEntries(Object.entries(values).filter(([, list]) => list.length).map(([id, list]) => [id, list.map((value) => value.trim())]));
 }
