@@ -452,6 +452,18 @@ export const DIALOG_STYLES = /* css */ `
   button[data-part='sort'][aria-pressed='true'] { font-weight: var(--_sms-section-title-weight); color: var(--_sms-fg); }
   button[data-part='sort']:focus-visible { outline: 2px solid var(--_sms-secondary); outline-offset: 2px; }
 
+  /* ---- what a command said ---- */
+
+  [data-part~='message'] {
+    margin: 0;
+    padding: ${r(1.6)} var(--_sms-px);
+    border-top: 1px solid var(--_sms-border);
+    font-size: var(--_sms-font-size);
+    line-height: var(--_sms-line-height);
+    color: var(--_sms-title-fg);
+  }
+  [data-part~='message-error'] { color: var(--_sms-error); }
+
   /* ---- results ---- */
 
   [data-part='results'] {

@@ -17,7 +17,7 @@
  * injection), it takes over: its listeners run first and stop sodo's, and Ghost's
  * Content API key and locale are read from sodo's own script tag.
  */
-import type { AdapterEnv, AdapterModule, SearchAdapter, SearchConfig } from '../core/types';
+import type { AdapterEnv, AdapterModule, CommandHandler, SearchAdapter, SearchConfig } from '../core/types';
 import { pickLocale } from '../core/i18n';
 import { listenForTriggers, type TriggerOptions } from '../core/triggers';
 
@@ -54,6 +54,7 @@ type SearchElement = HTMLElement & {
   translations: Record<string, string> | null;
   labels: Record<string, string | null>;
   config: Record<string, unknown> | null;
+  registerCommand(name: string, handler: CommandHandler): () => void;
   show(): void;
 };
 

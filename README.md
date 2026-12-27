@@ -283,6 +283,29 @@ Nothing shows until a filter would leave results, so there is nothing to turn on
 `pagefind` does, with an index that has dates, tags and authors; `ghost` doesn't, since Ghost's own search index has
 none of those.
 
+## Commands
+
+An adapter, or any script on the page, can let visitors run something from the search field: `/theme dark` and Enter.
+
+```js
+document.addEventListener('sm-search:ready', ({ target }) => {
+  target.registerCommand('theme', async ([theme]) => {
+    if (theme !== 'dark' && theme !== 'light') return { message: 'Type /theme dark or /theme light', error: true };
+    target.config = { theme };
+    return { message: `The ${theme} theme is on` };
+  });
+});
+```
+
+The function gets the words after the name, and `{ locale, dir, element, t }`. Its `message` shows under the search field until
+the visitor goes on. The field is emptied, or with `error` keeps the text to correct it. When the function throws,
+the dialog shows its own error message. In an adapter, call `element.registerCommand` in `init`. It returns a function that
+takes the command away.
+
+The dialog comes without commands, and then `/theme` is a search like any other. With one, only its own name isn't
+searched for, nor the start of it (`/the`), so results don't flash by on the way. A name has letters, digits and `-`;
+capitals don't matter.
+
 ## Writing an adapter
 
 ```ts

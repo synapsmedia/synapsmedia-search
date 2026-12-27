@@ -98,6 +98,23 @@ export interface SearchContext {
   t(key: string, fallback?: string): string;
 }
 
+/** What a command tells the visitor. */
+export interface CommandResult {
+  /** One or two sentences, shown under the search field. */
+  message: string;
+  /** It didn't work: the text stays in the field, to be corrected. */
+  error?: boolean;
+}
+
+/**
+ * Runs `/name arg arg`, typed in the search field. `args` are the words after the name, as typed.
+ * Without a result the field is only emptied.
+ */
+export type CommandHandler = (
+  args: string[],
+  ctx: Pick<SearchContext, 'locale' | 'dir' | 'element' | 't'>,
+) => CommandResult | void | Promise<CommandResult | void>;
+
 export interface LoadMoreResult {
   items: SearchItem[];
   hasMore: boolean;
