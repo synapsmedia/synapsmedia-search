@@ -103,7 +103,7 @@ the whole dialog, or set it to `0.625rem` to follow the page's font size.
 | `highlight-weight` | `700` | the same | Boldness of a match |
 | `badge-bg` | `#f5f5f5` | `#262626` | Members-only badge |
 | `badge-fg` | `#737373` | `#a3a3a3` | Its text |
-| `error` | `#dc2626` | the same | Error message |
+| `error` | `#dc2626` | the same | Error messages |
 | `spinner-track` | `#d4d4d4` | `#404040` | Spinner |
 | `spinner-fg` | `#40413f` | `#d4d4d4` | Its moving part |
 
@@ -181,6 +181,7 @@ sm-search::part(item-entry) { border-radius: 8px; }
 | `filter-icon`, `filter-icon-year`, `filter-icon-tag`, `filter-icon-author` | The calendar, "#" and author's picture (or initial) in it |
 | `filter-or` | "or", between two values of the same kind |
 | `filter-offer`, `filter-key` | The suggested filter after the text, and its "Tab" |
+| `message`, `message-error` | What a [command](../README.md#commands) said, under the search field: every message, or one about an error |
 | `results` | The scrolling list |
 | `section`, `section-posts`, `section-pages`, `section-tags`, `section-authors` | A group of results: all of them, or one |
 | `section-title`, `show-more` | A group's name, and its button for more results |

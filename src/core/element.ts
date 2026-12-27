@@ -1,4 +1,6 @@
 import type {
+  CommandHandler,
+  CommandResult,
   SearchAdapter,
   SearchConfig,
   SearchContext,
@@ -10,6 +12,7 @@ import type {
   SynapsMediaSearchLabels,
   Translations,
 } from './types';
+import { Commands } from './commands';
 import { cleanStrings, DEFAULT_LABELS, dirForLocale } from './i18n';
 import { DIALOG_STYLES, LAYOUTS } from './dialog-styles';
 import { FieldFilters } from './filters';
@@ -71,6 +74,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #spinner!: HTMLElement;
   #clearBtn!: HTMLButtonElement;
   #cancelBtn!: HTMLButtonElement;
+  #messageEl!: HTMLElement;
   #resultsEl!: HTMLElement;
   #filters!: FieldFilters;
   #newestFirst = false;
@@ -103,6 +107,9 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #abort: AbortController | null = null;
   #debounceTimer: ReturnType<typeof setTimeout> | null = null;
   #requestSeq = 0;
+  #commands = new Commands();
+  /** The text of the command that is running. */
+  #running: string | null = null;
 
   constructor() {
     super();
@@ -183,6 +190,15 @@ export class SynapsMediaSearchElement extends HTMLElement {
   /** A string in the visitor's language: `labels[key]`, else `fallback`, else the key. */
   t(key: string, fallback?: string): string {
     return this.#labels[key] ?? fallback ?? key;
+  }
+
+  /**
+   * Lets visitors type `/name` in the search field, with words after it, and press Enter to run
+   * `handler`. Such text is never searched for. A name that's taken is replaced. Returns a
+   * function that takes the command away.
+   */
+  registerCommand(name: string, handler: CommandHandler): () => void {
+    return this.#commands.register(name, handler);
   }
 
   get renderers(): Partial<Record<string, ItemRenderer>> {
@@ -326,7 +342,11 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const field = document.createElement('form');
     field.className = 'sms-field';
     setPart(field, 'header');
-    field.addEventListener('submit', (e) => e.preventDefault());
+    // Enter in the input, unless it opened a result (#onInputKeydown).
+    field.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.#runCommand();
+    });
     this.#fieldEl = field;
 
     // sodo's leading 16px box: the search icon while empty, the clear button once there's a query.
@@ -399,6 +419,12 @@ export class SynapsMediaSearchElement extends HTMLElement {
     const headerEndSlot = document.createElement('slot');
     headerEndSlot.name = 'header-end';
     box.appendChild(headerEndSlot);
+
+    // Always there, so that screen readers announce what comes in it.
+    const message = document.createElement('div');
+    message.setAttribute('role', 'status');
+    this.#messageEl = message;
+    box.appendChild(message);
 
     // results
     const results = document.createElement('div');
@@ -519,6 +545,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (this.#dialog.open) this.#dialog.close();
     unlockBodyScroll();
     this.#abort?.abort();
+    this.#showMessage(null);
   }
 
   // ---- input / query --------------------------------------------------
@@ -566,8 +593,9 @@ export class SynapsMediaSearchElement extends HTMLElement {
     this.#query = query;
     if (this.#debounceTimer) clearTimeout(this.#debounceTimer);
     this.#debounceTimer = null;
+    this.#showMessage(null);
 
-    if (query.trim().length < this.minQueryLength && !this.#filters.chosen.length) {
+    if (this.#commands.find(query) || (query.trim().length < this.minQueryLength && !this.#filters.chosen.length)) {
       this.#newestFirst = false;
       this.#abort?.abort();
       this.#spinner.hidden = true;
@@ -637,6 +665,46 @@ export class SynapsMediaSearchElement extends HTMLElement {
       // Keep spinning while a newer query is still waiting out its debounce.
       if (seq === this.#requestSeq && !this.#debounceTimer) this.#spinner.hidden = true;
     }
+  }
+
+  async #runCommand() {
+    const text = this.#input.value;
+    const { handler, args } = this.#commands.find(text) ?? {};
+    if (!handler || !args || text === this.#running) return;
+    this.#running = text;
+    const seq = ++this.#requestSeq;
+    this.#showMessage(null);
+    this.#spinner.hidden = false;
+
+    let result: CommandResult | void;
+    try {
+      const { locale, dir, element, t } = this.#context(new AbortController().signal);
+      result = await handler(args, { locale, dir, element, t });
+    } catch (err) {
+      emit(this, 'error', { error: err });
+      result = { message: this.#labels.error, error: true };
+    }
+    this.#running = null;
+    if (seq === this.#requestSeq && !this.#debounceTimer) this.#spinner.hidden = true;
+    if (this.#input.value !== text) return; // the visitor typed on
+
+    if (!result?.error) {
+      this.#input.value = '';
+      this.#syncValueUi();
+      this.#runQuery('', 0); // with filters: their results again
+    }
+    if (result && this.hasAttribute('open')) this.#showMessage(result);
+  }
+
+  /** A line under the search field, until the visitor goes on. */
+  #showMessage(result: CommandResult | null) {
+    this.#messageEl.textContent = '';
+    if (!result) return;
+    const line = document.createElement('p');
+    setPart(line, result.error ? 'message message-error' : 'message');
+    line.textContent = result.message;
+    this.#messageEl.appendChild(line);
+    syncParts(this.#messageEl, !this.#ownerLayout);
   }
 
   /** Without the sections that `config.hiddenSections` names, nor the filters that go with them. */
