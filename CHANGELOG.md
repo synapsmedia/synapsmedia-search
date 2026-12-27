@@ -1,3 +1,10 @@
+# [0.10.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.9.0...v0.10.0) (2026-12-27)
+
+
+### Features
+
+* a section for pages, dates of posts, and sections that don't show ([#17](https://github.com/synapsmedia/synapsmedia-search/issues/17)) ([a71be5f](https://github.com/synapsmedia/synapsmedia-search/commit/a71be5f88a304b209bd40d9f1eed8059b8768ce3))
+
 # [0.9.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.8.0...v0.9.0) (2026-12-26)
 
 
