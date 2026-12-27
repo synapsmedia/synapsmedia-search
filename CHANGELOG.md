@@ -1,3 +1,10 @@
+# [0.12.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.11.0...v0.12.0) (2026-12-27)
+
+
+### Features
+
+* choose which tags and authors of a Pagefind record are filters; export RECORD_FORMAT ([#19](https://github.com/synapsmedia/synapsmedia-search/issues/19)) ([4340de2](https://github.com/synapsmedia/synapsmedia-search/commit/4340de2c62e15a7eef09da2753f1569648b866c7))
+
 # [0.11.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.10.0...v0.11.0) (2026-12-27)
 
 
