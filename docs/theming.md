@@ -28,7 +28,7 @@ Some sites let their owner choose the dialog's design too, for example in a host
 |---|---|---|
 | chose nothing | yours: tokens, `--sm-search-layout`, `::part()` and templates all apply | yours |
 | chose a layout | theirs. Your `::part()` rules, templates and renderers don't apply: they were made for another layout | yours, through your tokens |
-| chose a colour or a font | yours | that one value is theirs, the others stay yours |
+| chose a colour or a font, or to show dates | yours | that one value is theirs, the others stay yours |
 
 So **prefer tokens**: they keep your theme's look in every layout, also one you didn't pick.
 A `::part()` rule that sets a colour beats the owner's colour, because it doesn't use the token.
@@ -45,6 +45,8 @@ different inside a media query.
 | `grid` | Posts as cards with an image, in a wider dialog. Two columns on a phone |
 | `compact` | Titles only, one line each |
 
+Pages stand above the posts, so they are text only in every layout.
+
 Post titles take two lines at most, and end in "…" when they don't fit.
 
 You can still adjust a layout with `::part()`, for example `sm-search::part(item-title) { -webkit-line-clamp: 3; }`.
@@ -53,6 +55,12 @@ Some layouts have their own defaults for a few tokens, such as a wider `width` f
 over those too.
 
 Images are only downloaded in a layout that shows them, in Ghost's smaller sizes where the site has them.
+
+## Dates
+
+`--sm-search-dates: show` adds each post's date, below its title or, in `compact`, at the end of its line. Like the layout,
+it is read when the dialog opens, and the site's owner can choose differently. Pages have no date, and neither have the
+results of Ghost's own search, which doesn't know them.
 
 ## Tokens
 
@@ -174,13 +182,13 @@ sm-search::part(item-entry) { border-radius: 8px; }
 | `filter-or` | "or", between two values of the same kind |
 | `filter-offer`, `filter-key` | The suggested filter after the text, and its "Tab" |
 | `results` | The scrolling list |
-| `section`, `section-posts`, `section-tags`, `section-authors` | A group of results: all of them, or one |
+| `section`, `section-posts`, `section-pages`, `section-tags`, `section-authors` | A group of results: all of them, or one |
 | `section-title`, `show-more` | A group's name, and its button for more results |
 | `sort` | "Newest first", next to the name of the posts |
 | `item`, `item-post`, `item-tag`, `item-author` | A result: every one, or one kind |
 | `item-entry` | A post or page |
 | `item-selected` | The result the arrow keys or the mouse are on |
-| `item-image`, `item-title`, `badge`, `item-excerpt` | In a post. `item-image` is hidden in the default layout; `display: block` shows it |
+| `item-image`, `item-title`, `badge`, `item-date`, `item-excerpt` | In a post or page. With dates, `item-info` is around the badge and the date. `item-image` is hidden in the default layout; `display: block` shows it |
 | `avatar`, `avatar-fallback`, `tag-prefix`, `item-count`, `item-filter` | In an author or a tag. `item-filter` is its "+ Filter" button |
 | `mark` | A match |
 | `empty`, `error`, `footer` | Messages, and the footer |
@@ -195,7 +203,7 @@ sm-search::part(filter-year)::before { content: '📅'; }
 ### Templates
 
 Replace a result's HTML. `data-for` is `post`, `tag` or `author`; `data-field` is `title`, `excerpt`, `image`,
-`badge` or `url`. A template has one element at its top, with `part="item"` so that it can be selected:
+`badge`, `date` (empty unless dates show) or `url`. A template has one element at its top, with `part="item"` so that it can be selected:
 
 ```html
 <sm-search>

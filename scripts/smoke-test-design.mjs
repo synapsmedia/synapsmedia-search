@@ -7,7 +7,8 @@
 //   5. The arrow keys keep the selected result in view.
 //   6. A long title takes two lines, one in the compact layout.
 //   7. Filters: pills in the search field, which grows; hidden icons; the owner's layout.
-//   8. docs/theming.md lists every token with its default, and every layout.
+//   8. Dates of posts, and sections that don't show.
+//   9. docs/theming.md lists every token with its default, and every layout.
 //
 //   npm run build && node scripts/smoke-test-design.mjs
 import { readFile } from 'node:fs/promises';
@@ -293,7 +294,69 @@ try {
     await tab.close();
   }
 
-  console.log('8. docs/theming.md');
+  console.log('8. dates and hidden sections');
+  {
+    const { tab } = await open('/theme');
+    await tab.evaluate(() => {
+      const el = document.querySelector('sm-search');
+      el.adapter = { debounce: 0, search: async (query) => ({ query, suggestion: { id: 'tag', value: 'a', count: 1, query: 'x' }, sections: [
+        { id: 'tags', items: [{ id: 't', type: 'tag', url: '#t', title: 'Gardens' }] },
+        { id: 'posts', items: [
+          { id: 'a', type: 'post', url: '#a', title: 'A post', excerpt: 'Words', visibility: 'paid', publishedAt: '2026-01-01T00:30:00.000+03:00' },
+          { id: 'b', type: 'post', url: '#b', title: 'Another', excerpt: 'Words', publishedAt: '2025-12-31' },
+          { id: 'c', type: 'post', url: '#c', title: 'No date', visibility: 'members', publishedAt: 'soon' },
+        ] },
+      ] }) };
+    });
+    const read = async (settings) => {
+      await look(tab, settings);
+      return tab.evaluate(async () => {
+        const el = document.querySelector('sm-search');
+        await new Promise((resolve) => { el.addEventListener('sm-search:results', resolve, { once: true }); el.search('gardens'); });
+        const root = el.shadowRoot;
+        const box = (node) => node.getBoundingClientRect();
+        const [first] = root.querySelectorAll('[data-part="item-info"]');
+        return {
+          dates: [...root.querySelectorAll('[data-part="item-date"]')].map((n) => n.textContent),
+          badges: root.querySelectorAll('[data-part="badge"]').length,
+          oneLine: first ? box(first).height < 30 && box(first.children[1]).left >= box(first.children[0]).right : null,
+          inside: [...root.querySelectorAll('[data-part="item-info"]')].every((n) => box(n).right <= box(n.parentElement).right + 1),
+          sections: [...root.querySelectorAll('[data-section-id]')].map((n) => n.dataset.sectionId).join(),
+          offer: !root.querySelector('[data-part="filter-offer"]').hidden,
+        };
+      });
+    };
+    const none = await read();
+    check(none.dates.length === 0 && none.badges === 2 && none.offer, 'no dates by default', none);
+    for (const layout of ['list', 'list-images', 'grid', 'compact']) {
+      const shown = await read({ config: { dates: 'show', layout } });
+      check(shown.dates.join() === 'Jan 1, 2026,Dec 31, 2025' && shown.badges === 2 && shown.oneLine && shown.inside, `${layout}: next to the badge`, shown);
+    }
+    const owner = await read({ site: { dates: 'hide' } });
+    check(owner.dates.length === 0, "the owner's choice wins", owner);
+    await tab.addStyleTag({ content: ':root { --sm-search-dates: show; }' });
+    check((await read({ site: null, config: { dates: null } })).dates.length === 2, '--sm-search-dates');
+    const paged = await tab.evaluate(async () => {
+      const el = document.querySelector('sm-search');
+      const page = (id) => ({ id, type: 'post', url: '#', title: 'A page', excerpt: 'Words' });
+      const { adapter } = el;
+      el.adapter = { debounce: 0, search: async (query) => ({ query, sections: [{ id: 'pages', items: [page('x')], hasMore: true }, { id: 'posts', items: [page('y')] }] }) };
+      const images = {};
+      for (const layout of ['list', 'list-images', 'grid', 'compact']) {
+        el.setSiteSettings({ config: { layout } });
+        await new Promise((resolve) => { el.addEventListener('sm-search:results', resolve, { once: true }); el.search('gardens'); });
+        images[layout] = [...el.shadowRoot.querySelectorAll('[data-part~="item-image"]')].map((n) => n.getClientRects().length).join('');
+      }
+      el.adapter = adapter;
+      return images;
+    });
+    check(JSON.stringify(paged) === '{"list":"00","list-images":"01","grid":"01","compact":"00"}', 'pages have no image, in any layout', paged);
+    const hidden = await read({ site: { hiddenSections: ['tags', 'pages'] } });
+    check(hidden.sections === 'posts' && !hidden.offer, "a hidden section, and its filter isn't offered", hidden);
+    await tab.close();
+  }
+
+  console.log('9. docs/theming.md');
   {
     const docs = await readFile(new URL('../docs/theming.md', import.meta.url), 'utf8');
     const { DESIGN_TOKENS, LAYOUTS } = await browser.newPage().then(async (tab) => {

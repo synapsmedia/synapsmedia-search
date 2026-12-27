@@ -14,7 +14,7 @@ import { cleanStrings, DEFAULT_LABELS, dirForLocale } from './i18n';
 import { DIALOG_STYLES, LAYOUTS } from './dialog-styles';
 import { FieldFilters } from './filters';
 import { lockBodyScroll, unlockBodyScroll } from './scroll-lock';
-import { defaultRendererFor, replacePart, setItemImage, setPart, syncParts, type ItemRenderer } from './render';
+import { defaultRendererFor, formatDate, replacePart, setItemImage, setPart, syncParts, type ItemRenderer } from './render';
 import { findTemplate, renderFromTemplate } from './templates';
 
 /** Sections every adapter shares, named by the element in the visitor's language. */
@@ -92,6 +92,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #reflectingTheme = false;
   /** The site's owner chose the layout: the page's ::part() rules, templates and renderers don't apply. */
   #ownerLayout = false;
+  #showDates = false;
   #renderers: Partial<Record<string, ItemRenderer>> = {};
 
   #query = '';
@@ -444,7 +445,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
     if (this.#lastResponse) this.#render();
   }
 
-  /** Theme, tokens and layout. */
+  /** Theme, tokens, layout and dates. */
   #applyConfig() {
     const page = this.#pageConfig;
     const site = this.#siteConfig;
@@ -471,17 +472,19 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
   /**
    * The owner's layout, else the page's: `config.layout`, or `--sm-search-layout` in its CSS,
-   * which is why this runs again whenever the dialog opens. The owner's comes without `part`
+   * which is why this runs again whenever the dialog opens. Dates likewise. The owner's layout comes without `part`
    * attributes: the page's ::part() rules were written for another layout.
    */
   #applyLayout() {
-    const css = this.isConnected ? getComputedStyle(this).getPropertyValue('--sm-search-layout') : '';
+    const css = (name: string) => (this.isConnected ? getComputedStyle(this).getPropertyValue(`--sm-search-${name}`) : '');
     const owner = layoutOf(this.#siteConfig.layout);
-    const layout = owner ?? layoutOf(this.#pageConfig.layout) ?? layoutOf(css) ?? 'list';
-    if (layout === this.#dialog.dataset.layout && !!owner === this.#ownerLayout) return;
+    const layout = owner ?? layoutOf(this.#pageConfig.layout) ?? layoutOf(css('layout')) ?? 'list';
+    const showDates = (datesOf(this.#siteConfig.dates) ?? datesOf(this.#pageConfig.dates) ?? datesOf(css('dates'))) === 'show';
+    if (layout === this.#dialog.dataset.layout && !!owner === this.#ownerLayout && showDates === this.#showDates) return;
 
     this.#dialog.dataset.layout = layout;
     this.#ownerLayout = !!owner;
+    this.#showDates = showDates;
     syncParts(this.#root, !owner);
     if (this.#lastResponse) this.#render(); // templates and renderers, and images the layout shows
   }
@@ -614,7 +617,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
         else throw new Error('sm-search: no adapter set and nothing answered the "sm-search:query" event');
       }
 
-      const response = await responsePromise;
+      const response = this.#withoutHidden(await responsePromise);
       if (seq !== this.#requestSeq || controller.signal.aborted) return;
 
       this.#lastResponse = response;
@@ -634,6 +637,15 @@ export class SynapsMediaSearchElement extends HTMLElement {
       // Keep spinning while a newer query is still waiting out its debounce.
       if (seq === this.#requestSeq && !this.#debounceTimer) this.#spinner.hidden = true;
     }
+  }
+
+  /** Without the sections that `config.hiddenSections` names, nor the filters that go with them. */
+  #withoutHidden(response: SearchResponse): SearchResponse {
+    const { hiddenSections } = this.config;
+    if (!Array.isArray(hiddenSections) || !hiddenSections.length) return response;
+    const { sections, suggestion } = response;
+    const offered = suggestion && !hiddenSections.includes(`${suggestion.id}s`); // tag → tags, author → authors
+    return { ...response, sections: sections.filter(({ id }) => !hiddenSections.includes(id)), suggestion: offered ? suggestion : undefined };
   }
 
   #context(signal: AbortSignal): SearchContext {
@@ -757,15 +769,16 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #renderItem(item: SearchItem, _position: number): Node {
+    const date = this.#showDates ? formatDate(item.publishedAt, this.locale) : undefined;
     if (!this.#ownerLayout) {
       const custom = this.#renderers[item.type];
-      if (custom) return custom(item, this.#query, this.#labels);
+      if (custom) return custom(item, this.#query, this.#labels, date);
 
       const template = findTemplate(this, item.type);
-      if (template) return renderFromTemplate(template, item, this.#query, this.#labels);
+      if (template) return renderFromTemplate(template, item, this.#query, this.#labels, date);
     }
 
-    return defaultRendererFor(item.type)(item, this.#query, this.#labels);
+    return defaultRendererFor(item.type)(item, this.#query, this.#labels, date);
   }
 
   #renderEmpty(idle: boolean) {
@@ -915,12 +928,13 @@ function positive(value: unknown): number | null {
 }
 
 /** The settings in which the site's owner wins over the page. */
-const LOOK_KEYS = ['theme', 'layout', 'tokens', 'colors'] as const;
+const LOOK_KEYS = ['theme', 'layout', 'dates', 'tokens', 'colors'] as const;
 
 const themeOf = (value: unknown) => (['light', 'dark', 'auto'] as const).find((name) => name === value);
 const layoutOf = (value: unknown): SearchLayout | undefined => LAYOUTS.find((name) => name === String(value ?? '').trim());
+const datesOf = (value: unknown) => (['show', 'hide'] as const).find((name) => name === String(value ?? '').trim());
 
-const CONFIG_KEYS: readonly (keyof SearchConfig)[] = [...LOOK_KEYS, 'pageSize', 'minQueryLength', 'debounce'];
+const CONFIG_KEYS: readonly (keyof SearchConfig)[] = [...LOOK_KEYS, 'hiddenSections', 'pageSize', 'minQueryLength', 'debounce'];
 
 /** `base` with `value`'s known keys over it; null or undefined removes a key. */
 function mergeConfig(base: SearchConfig, value: Partial<Record<keyof SearchConfig, unknown>> | null): SearchConfig {

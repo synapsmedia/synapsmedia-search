@@ -1,6 +1,6 @@
 import type { AdapterEnv, FilterSuggestion, FilterValue, HighlightRanges, LoadMoreResult, SearchAdapter, SearchContext, SearchItem, SearchResponse, SearchSection } from '../../core/types';
 import { fold, matchRanges, trimExcerptToMatch } from '../../core/highlight';
-import { markDotlessI, showDotlessI } from './record';
+import { decodeDate, markDotlessI, showDotlessI } from './record';
 import { filterCandidates, type FilterCounts } from './suggest';
 
 /**
@@ -68,19 +68,20 @@ type Where = Record<string, { any: string[] }>;
 const SECTIONS = [
   { id: 'authors', kind: 'author' },
   { id: 'tags', kind: 'tag' },
+  { id: 'pages', kind: 'page' },
   { id: 'posts' },
 ];
+
+/** Pages before "Show more": they stand above the posts, also when they match less well. */
+const PAGES_SHOWN = 3;
 
 /**
  * What a match in each field of `meta` counts for, next to 1 for a word in the text; an index
  * without one of them ignores its weight. The title's is high enough to put title matches
- * first (Pagefind's own is 5). Pagefind searches image URLs like any other field: at 0 such a
- * match scores 0 (see #find).
+ * first (Pagefind's own is 5). Pagefind searches image URLs and dates like any other field: at 0 such
+ * a match scores 0 (see #matches).
  */
-const META_WEIGHTS = { title: 10, excerpt: 3, tags: 3, authors: 2, image: 0 };
-
-/** The kinds listed as posts: those that filters and dates are about. */
-const POSTS = ['post', 'page'];
+const META_WEIGHTS = { title: 10, excerpt: 3, tags: 3, authors: 2, image: 0, date: 0 };
 
 /** Matched results whose text hasn't been downloaded yet, per section. */
 interface Pending {
@@ -180,7 +181,7 @@ export class PagefindAdapter implements SearchAdapter {
 
   async #searchIndex(query: string, ctx: SearchContext): Promise<SearchResponse> {
     const pagefind = await this.#pagefind;
-    const counts = await (this.#counts ??= pagefind.filters());
+    const counts = await (this.#counts ??= this.#countPosts(pagefind));
     // The searches only read what is in memory by now, or the same pieces of the index.
     const [found, offer, available] = await Promise.all([
       this.#find(pagefind, query, ctx, counts),
@@ -190,7 +191,7 @@ export class PagefindAdapter implements SearchAdapter {
     ctx.signal.throwIfAborted(); // a newer query is running: don't download this one's results
 
     const pending = new Map<string, Pending>(found.map(({ id, groups }) => [id, { query, groups }]));
-    const pages = await Promise.all([...pending.values()].map((section) => this.#nextPage(section, pageSize(ctx))));
+    const pages = await Promise.all(found.map(({ id }) => this.#nextPage(pending.get(id)!, id === 'pages' ? PAGES_SHOWN : pageSize(ctx))));
     ctx.signal.throwIfAborted();
 
     this.#pending = pending;
@@ -202,6 +203,14 @@ export class PagefindAdapter implements SearchAdapter {
       canSortByDate: id === 'posts' && !!counts.year,
     }));
     return { query, sections, suggestion: offer };
+  }
+
+  /** How many posts each filter has: `filters()` counts the pages too. */
+  async #countPosts(pagefind: PagefindModule): Promise<FilterCounts> {
+    const all = await pagefind.filters();
+    if (!all.kind) return all;
+    const { filters } = await pagefind.search(null, { filters: whereOf([], all) });
+    return { ...filters, kind: all.kind };
   }
 
   /** Whether a tag's or an author's line offers it as a filter. */
@@ -218,9 +227,11 @@ export class PagefindAdapter implements SearchAdapter {
       const byDate = counts.year && (ctx.newestFirst || !query.trim());
       return { id: 'posts', groups: byDate ? await this.#newest(pagefind, query, ctx.filters, counts) : [await this.#posts(pagefind, query, ctx.filters, counts)] };
     };
-    // Without a query, only posts pass the filters. An index without kinds, made from a site's HTML: everything is a post.
+    // Without a query, everything would match. An index without kinds, made from a site's HTML: everything is a post.
     if (!query.trim() || !counts.kind) return [await posts()];
-    return Promise.all(SECTIONS.map(async ({ id, kind }) => (kind ? { id, groups: [await this.#matches(pagefind, query, { kind: { any: [kind] } })] } : posts())));
+    // Filters are about posts: next to one, pages would only be in the way.
+    const sections = SECTIONS.filter(({ id }) => id !== 'pages' || !ctx.filters.length);
+    return Promise.all(sections.map(async ({ id, kind }) => (kind ? { id, groups: [await this.#matches(pagefind, query, { kind: { any: [kind] } })] } : posts())));
   }
 
   async #matches(pagefind: PagefindModule, query: string, filters: Where): Promise<PagefindResult[]> {
@@ -314,6 +325,7 @@ export class PagefindAdapter implements SearchAdapter {
       title,
       image: image ? new URL(image, this.#siteUrl).href : undefined,
       visibility: data.filters.visibility?.[0],
+      publishedAt: data.meta.date && decodeDate(data.meta.date),
       highlights: { title: matchRanges(title, query) },
       meta: { kind },
     };
@@ -338,7 +350,7 @@ export class PagefindAdapter implements SearchAdapter {
 
 /** The posts that pass these filters: one of the values of each. */
 function whereOf(chosen: readonly FilterValue[], counts: FilterCounts): Where {
-  const where: Where = counts.kind ? { kind: { any: POSTS } } : {};
+  const where: Where = counts.kind ? { kind: { any: ['post'] } } : {};
   for (const { id, value } of chosen) (where[id] ??= { any: [] }).any.push(value);
   return where;
 }
