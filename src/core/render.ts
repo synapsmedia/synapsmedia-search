@@ -1,7 +1,8 @@
 import type { SearchItem, SynapsMediaSearchLabels } from './types';
 import { appendHighlighted } from './highlight';
 
-export type ItemRenderer = (item: SearchItem, query: string, labels: SynapsMediaSearchLabels) => Node;
+/** `date`: the post's, in the visitor's language, when the dialog shows dates. */
+export type ItemRenderer = (item: SearchItem, query: string, labels: SynapsMediaSearchLabels, date?: string) => Node;
 
 export function initial(name: string): string {
   return (name || '?').trim().charAt(0).toUpperCase() || '?';
@@ -51,11 +52,11 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, part: string | string[
 
 /**
  * Default renderer for post/page-shaped items: image slot, title (with
- * highlight), badge, excerpt. Parts: `item item-<type> item-entry` — the
+ * highlight), badge, date, excerpt. Parts: `item item-<type> item-entry` — the
  * shared `item-entry` covers posts, pages and any custom type rendered here,
  * so a card layout styles them all with one selector.
  */
-export const renderPostItem: ItemRenderer = (item, _query, labels) => {
+export const renderPostItem: ItemRenderer = (item, _query, labels, date) => {
   const a = h('a', ['item', `item-${item.type}`, 'item-entry'], { href: item.url });
   a.dataset.itemId = item.id;
 
@@ -67,11 +68,16 @@ export const renderPostItem: ItemRenderer = (item, _query, labels) => {
   a.appendChild(title);
 
   const badgeText = item.badge ?? visibilityBadge(item.visibility, labels);
-  if (badgeText) {
-    const badge = h('span', 'badge');
-    badge.textContent = badgeText;
-    a.appendChild(badge);
-  }
+  const badge = h('span', 'badge');
+  badge.textContent = badgeText ?? '';
+  if (date) {
+    // On one line, in every layout.
+    const info = h('span', 'item-info');
+    const time = h('time', 'item-date', { datetime: item.publishedAt!.slice(0, 10) });
+    time.textContent = date;
+    info.append(...(badgeText ? [badge] : []), time);
+    a.appendChild(info);
+  } else if (badgeText) a.appendChild(badge);
 
   if (item.excerpt) {
     const excerpt = h('p', 'item-excerpt');
@@ -81,6 +87,18 @@ export const renderPostItem: ItemRenderer = (item, _query, labels) => {
 
   return a;
 };
+
+/** "12 Mar 2026": the date as written in `publishedAt`, whatever the visitor's time zone. */
+export function formatDate(publishedAt: string | undefined, locale: string): string | undefined {
+  const date = new Date(publishedAt?.slice(0, 10) ?? '');
+  if (Number.isNaN(date.getTime())) return undefined;
+  const options = { dateStyle: 'medium', timeZone: 'UTC' } as const;
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en', options).format(date); // a locale the browser doesn't know
+  }
+}
 
 /** Ghost's visibility as a badge: members-only, paid-members only (paid or tiers), none for public. */
 export function visibilityBadge(visibility: string | undefined, labels: SynapsMediaSearchLabels): string | undefined {

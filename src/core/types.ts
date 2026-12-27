@@ -49,6 +49,8 @@ export interface SearchItem {
   };
   /** Ghost's visibility ('public' | 'members' | 'paid' | 'tiers'): the element shows the translated badge. */
   visibility?: string;
+  /** When a post was published, in ISO format: `2026-03-12`, or with a time. Shown as its first ten characters say, so give it in the site's time zone. */
+  publishedAt?: string;
   /** For a tag or an author, say: a button on its line narrows the results to it. */
   filter?: FilterValue;
   /** A badge of the adapter's own, shown instead of the visibility one. */
@@ -163,10 +165,14 @@ export interface SearchConfig {
   theme?: 'light' | 'dark' | 'auto';
   /** How results are laid out. Without one, the page's `--sm-search-layout`, or else `list`. */
   layout?: SearchLayout;
+  /** The date of a post that has one. Without this, the page's `--sm-search-dates`, or else `hide`. */
+  dates?: 'show' | 'hide';
   /** Design tokens by name without the `--sm-search-` prefix, e.g. `{ radius: '0' }`. */
   tokens?: Record<string, string>;
   /** Tokens for one of the two themes only, e.g. `{ light: { bg: '#fff' }, dark: { bg: '#111' } }`. */
   colors?: { light?: Record<string, string>; dark?: Record<string, string> };
+  /** Sections that never show, by id, e.g. `['pages', 'tags']`. Without tags or authors, they aren't offered as filters either. */
+  hiddenSections?: readonly string[];
   pageSize?: number;
   minQueryLength?: number;
   debounce?: number;
@@ -174,7 +180,7 @@ export interface SearchConfig {
 
 /**
  * What an adapter brings from the site's own settings, e.g. what its owner chose in a dashboard.
- * How the dialog looks (theme, layout, tokens, colors) wins over the page's; the rest is below
+ * How the dialog looks (theme, layout, dates, tokens, colors) wins over the page's; the rest is below
  * the page's labels and config.
  */
 export interface SiteSettings {

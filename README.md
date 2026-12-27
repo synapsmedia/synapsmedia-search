@@ -139,6 +139,8 @@ Or start a loader from a module: `import('<CDN>/start.js').then(({ start }) => s
 | Locale | Ghost's `data-locale`, `?locale=`, JSON `locale`, `<html lang>` | `en` |
 | Layout: `list`, `list-images`, `grid` or `compact` | `?layout=`, `config.layout`, `--sm-search-layout` in CSS | `list` |
 | Theme: `light`, `dark` or `auto` (follows the OS) | `?theme=`, `config.theme`, `theme` attribute | `light` |
+| The date of each post: `show` or `hide` | `config.dates`, `--sm-search-dates` in CSS | `hide` |
+| Sections that never show, of `posts`, `pages`, `tags` and `authors` | `config.hiddenSections`, e.g. `["pages"]` | none |
 | Wait after typing, in ms | `?debounce=`, `config.debounce`, `debounce` attribute | 0 for Ghost, 100 for Pagefind, 200 otherwise |
 | Results per section before "Show more" | `?page-size=`, `config.pageSize` | 10 |
 | Posts to leave out of Ghost's own search, as a [Ghost filter](https://docs.ghost.org/content-api/filtering), e.g. `tag:hash-no-search` for the internal tag `#no-search`. They stay public | `?exclude=`, JSON `options.exclude` | none |
@@ -169,7 +171,7 @@ await index.addCustomRecord(pagefindRecord({
   text: 'The post as plain text',
   language: 'en',          // the site's, the same for every record
   excerpt: post.custom_excerpt, image: post.feature_image, visibility: post.visibility,
-  publishedAt: post.published_at, // visitors can filter by year, and sort by date
+  publishedAt: post.published_at, // visitors can filter by year, sort by date, and see it
   tags: ['News'],          // names of its public tags: searching for one finds its posts
   authors: ['Ada', 'Ben'], // leave out when the site has a single author
 }));
@@ -189,7 +191,8 @@ Put the folder on any server, and tell the loader where it is:
 The first search also downloads Pagefind itself from the index, about 85 KB (gzip). If the index can't be loaded, the
 dialog uses Ghost's own search. If your index leaves posts out, name them in `?exclude=` as well, for that case.
 
-Authors and tags have their own sections, above the posts. Among posts, a match in the title
+Authors, tags and pages have their own sections, above the posts: of the pages, the best three until "Show more". Next to a
+filter only posts show. Among posts, a match in the title
 counts most, then one in the excerpt or a tag, then an author, then the text.
 
 What `pagefindRecord()` takes care of, so that you don't have to:
@@ -199,7 +202,7 @@ What `pagefindRecord()` takes care of, so that you don't have to:
 - Pagefind searches all metadata. Kind and visibility are filters instead.
 - Pagefind silently drops a record without text, such as a tag.
 - A post's year, tags and authors become filters (see [Filters](#filters)). An index made before that keeps
-  working, without them.
+  working, without them. Dates of posts need an index made with version 0.10 or later.
 
 An index Pagefind made from a site's HTML works too, with all its pages listed as posts.
 
@@ -297,7 +300,7 @@ interface SearchAdapter {
 
 Return sections with the ids `posts`, `pages`, `tags` or `authors`; the
 dialog names them. Give items a `visibility` and the dialog shows the badge.
-A section of your own can bring its own `label`. `ctx.t(key, fallback)` gives
+A post's `publishedAt` is its date, when the dialog shows dates. A section of your own can bring its own `label`. `ctx.t(key, fallback)` gives
 a string in the visitor's language.
 
 To support [filters](#filters), return any of these; the dialog does the rest:

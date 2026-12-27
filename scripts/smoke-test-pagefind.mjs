@@ -9,7 +9,8 @@
 //   F. a site split into several indexes, named by indexes.json;
 //   G. matches in the title, excerpt, tags and authors, and their order;
 //   H. a site in a subdirectory, whose Ghost Admin is on another domain;
-//   I. filters by year, tag and author, their suggestions, and newest first, in one index and several.
+//   I. filters by year, tag and author, their suggestions, and newest first, in one index and several;
+//   J. pages in their own section, above the posts, and dates.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
@@ -99,6 +100,14 @@ for (const year of YEARS) {
   for (const [file, body] of Object.entries(files)) datedParts[file.replace(INDEX, `${INDEX}${year}/`)] = body;
 }
 
+// J: five pages and two posts with the same word. One page is as old as a post, and has a tag of its own.
+const PAGED = [
+  ...Array.from({ length: 5 }, (_, i) => ({ kind: 'page', url: `/page-${i}/`, title: `Page ${i}`, text: 'Our terrace.', publishedAt: '2025-03-01T10:00:00.000+03:00', tags: ['House'] })),
+  { kind: 'post', url: '/new/', title: 'New', text: 'A terrace.', publishedAt: '2026-01-01T00:30:00.000+03:00' },
+  { kind: 'post', url: '/old/', title: 'Old', text: 'A terrace too.', publishedAt: '2025-03-01T10:00:00.000+03:00', tags: ['Garden'] },
+].map((source) => pagefindRecord({ language: 'en', ...source }));
+const pagedFiles = await buildIndex((index) => Promise.all(PAGED.map((record) => index.addCustomRecord(record))));
+
 const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
@@ -161,7 +170,8 @@ try {
   const author = await a.search('ayşe');
   check(author.links.join() === `${a.base}/author/ayse/`, 'an author', author);
   const aboutPage = await a.search('sahibini');
-  check(aboutPage.links.join() === `${a.base}/hakkinda/`, 'a page, among the posts', aboutPage);
+  check(aboutPage.links.join() === `${a.base}/hakkinda/`, 'a page', aboutPage);
+  check(aboutPage.sections.join() === 'Sayfalar', 'in its own section', aboutPage.sections);
 
   const deep = await a.search('fil');
   check(deep.items.length === 1 && deep.marks.join() === 'fil', 'a word deep in the text, its punctuation unmarked', deep);
@@ -330,6 +340,38 @@ try {
     check(newest.sort === 'true' && numbers(newest)[0] === 0 && inOrder(numbers(newest)), 'sorts them by date', numbers(newest));
     check((await typed('photo')).links.length === 0, "still without matches in an image's address");
     check((await typed('lake')).links.join() === `${s.base}/lake/`, 'and without the nearest words of other indexes', await details(s.tab));
+    await s.close();
+  }
+  console.log('J. pages, and dates');
+  {
+    const s = await openSite(pagedFiles);
+    const parts = () => s.tab.evaluate(() => {
+      const root = document.querySelector('sm-search').shadowRoot;
+      return Object.fromEntries([...root.querySelectorAll('[data-section-id]')].map((section) => [section.dataset.sectionId, {
+        links: [...section.querySelectorAll('[data-part~="item"]')].map((n) => new URL(n.href).pathname),
+        dates: [...section.querySelectorAll('[data-part="item-date"]')].map((n) => `${n.dateTime} ${n.textContent}`),
+        more: !!section.querySelector('[data-part="show-more"]'),
+      }]));
+    });
+    await s.search('terrace');
+    const both = await parts();
+    check(Object.keys(both).join() === 'pages,posts' && both.pages.links.length === 3 && both.pages.more && both.posts.links.length === 2, 'three pages above the posts', both);
+    check(both.posts.dates.length === 0, 'no dates, unless asked for', both.posts);
+    await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-section-id="pages"] [data-part="show-more"]').click());
+    await s.tab.waitForTimeout(300);
+    check((await parts()).pages.links.length === 5 && !(await parts()).pages.more, '"Show more": the others');
+    await s.tab.evaluate(() => { document.querySelector('sm-search').config = { dates: 'show' }; });
+    const dated = await parts();
+    check(dated.posts.dates.includes("2026-01-01 1 Oca 2026") && dated.posts.dates.length === 2 && dated.pages.dates.length === 0, "a post's date on the site's clock, none for pages", dated);
+
+    for (const query of ['terrace 2025', 'terrace 2026', 'terrace 01']) {
+      await s.search(query);
+      check(!(await parts()).posts, `${query}: a date is not searched`, await parts());
+    }
+    await s.search('terrace 2025');
+    await s.tab.keyboard.press('Tab');
+    await s.tab.waitForTimeout(400);
+    check(JSON.stringify(Object.keys(await parts())) === '["posts"]', 'next to a filter, posts only', await parts());
     await s.close();
   }
   {

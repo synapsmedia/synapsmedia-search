@@ -607,6 +607,19 @@ export const DIALOG_STYLES = /* css */ `
     color: var(--_sms-badge-fg);
   }
 
+  [data-part='item-info'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 ${r(0.8)};
+  }
+  [data-part='item-date'] {
+    margin: ${r(0.3)} 0 ${r(0.1)};
+    font-size: var(--_sms-section-title-font-size);
+    line-height: var(--_sms-line-height);
+    color: var(--_sms-muted);
+  }
+
   [data-part='show-more'] {
     display: block;
     width: 100%;
@@ -686,7 +699,7 @@ export const DIALOG_STYLES = /* css */ `
     margin-bottom: ${r(1)};
   }
   [data-layout='grid'] a[data-part~='item-entry'] > [data-part='item-title'] { grid-row: 2; }
-  [data-layout='grid'] a[data-part~='item-entry'] > [data-part='badge'] { grid-row: 3; justify-self: start; }
+  [data-layout='grid'] a[data-part~='item-entry'] > :is([data-part='badge'], [data-part='item-info']) { grid-row: 3; justify-self: start; }
   [data-layout='grid'] a[data-part~='item-entry'] > [data-part='item-excerpt'] { grid-row: 4; margin-top: ${r(0.4)}; }
 
   [data-layout='grid'] [data-part='item-excerpt'],
@@ -695,6 +708,20 @@ export const DIALOG_STYLES = /* css */ `
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
+  }
+
+  /* Pages stand above the posts, so they take little room: no images, and a small "Show more". */
+  :is([data-layout='list-images'], [data-layout='grid']) [data-part~='section-pages'] a[data-part~='item-entry'] { display: block; grid-row: auto; margin-bottom: 0; }
+  :is([data-layout='list-images'], [data-layout='grid']) [data-part~='section-pages'] a[data-part~='item-entry'] > [data-part~='item-image'] { display: none; }
+  [data-part~='section-pages'] > [data-part='show-more'] {
+    justify-self: start;
+    width: auto;
+    margin: 0 0 ${r(0.4)};
+    padding: ${r(0.4)} 0;
+    border: 0;
+    font-size: var(--_sms-small-font-size);
+    font-weight: 500;
+    color: var(--_sms-secondary);
   }
 
   /* Titles only, one line each. */
@@ -710,7 +737,14 @@ export const DIALOG_STYLES = /* css */ `
     display: block;
     white-space: nowrap;
   }
-  [data-layout='compact'] [data-part='badge'] { flex: none; margin: 0; margin-inline-start: ${r(0.8)}; }
+  [data-layout='compact'] a[data-part~='item-entry'] > [data-part='badge'] { flex: none; margin: 0; margin-inline-start: ${r(0.8)}; }
+  [data-layout='compact'] [data-part='item-info'] {
+    flex: 1 0 auto;
+    flex-wrap: nowrap;
+    padding-inline-start: ${r(0.8)};
+  }
+  [data-layout='compact'] [data-part='item-info'] > * { margin: 0; }
+  [data-layout='compact'] [data-part='item-date'] { margin-inline-start: auto; }
   [data-layout='compact'] [data-part='item-excerpt'] { display: none; }
 
   /* No matches: sodo keeps 28px side padding here even on mobile, and renders it outside

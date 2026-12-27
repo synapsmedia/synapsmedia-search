@@ -4,7 +4,7 @@
  * (`@synapsmedia/search/pagefind-record`).
  */
 
-/** The kinds the dialog has a section for; pages are listed with the posts. */
+/** The kinds the dialog has a section for. */
 export type PagefindKind = 'post' | 'page' | 'tag' | 'author';
 
 export interface PagefindSource {
@@ -25,7 +25,7 @@ export interface PagefindSource {
   image?: string | null;
   /** Ghost's visibility: the dialog shows its badge. Defaults to `public`. */
   visibility?: string | null;
-  /** When a post was published, in ISO format. As Ghost gives it: its year is that of the site's time zone. */
+  /** When a post was published, in ISO format. As Ghost gives it: its date is that of the site's time zone. */
   publishedAt?: string | null;
 }
 
@@ -51,6 +51,15 @@ export const markDotlessI = (text: string): string => text.replaceAll('ı', MARK
 export const showDotlessI = (text: string): string => text.replaceAll(MARKED_I, 'ı');
 
 /**
+ * A date as one word of letters: 2026-03-12 is "zzcacgadbc". Metadata is all searched, and a
+ * weight of 0 only keeps a match out when it is the only one: with digits, "gardens 2026" would
+ * find every post about gardens of that year.
+ */
+export const encodeDate = (publishedAt: string): string => `zz${publishedAt.slice(0, 10).replace(/\D/g, '').replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`;
+export const decodeDate = (word: string): string =>
+  word.slice(2).replace(/[a-j]/g, (letter) => String('abcdefghij'.indexOf(letter))).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+
+/**
  * Pagefind's Turkish stemming relies on vowel harmony, which an i in place of ı breaks:
  * "kadın" would no longer find "kadınlar". Under a code Pagefind has no stemming for, a
  * word finds the words that start with it, as most search engines do. A page in Turkish
@@ -69,8 +78,8 @@ const sentence = (text: string) => (/[\p{L}\p{N}]$/u.test(text) ? `${text}.` : t
  * authors are only in `meta`: in the text they would show up in excerpts.
  *
  * Kind and visibility are filters, which come back with a result but aren't searched: as
- * metadata, "members" would find every members-only post. The image has to be metadata; the
- * adapter ignores matches in it.
+ * metadata, "members" would find every members-only post. The image and a post's date have to be
+ * metadata; the adapter ignores matches in them.
  *
  * A post's year, tags and authors are filters as well: visitors narrow the results with them.
  */
@@ -86,6 +95,7 @@ export function pagefindRecord(source: PagefindSource): PagefindRecord {
   if (source.tags?.length) meta.tags = markDotlessI(source.tags.join(', '));
   if (source.authors?.length) meta.authors = markDotlessI(source.authors.join(', '));
   if (source.image) meta.image = source.image;
+  if (source.kind === 'post' && source.publishedAt) meta.date = encodeDate(source.publishedAt);
 
   return {
     url: source.url,
