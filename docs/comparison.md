@@ -15,9 +15,8 @@ The site has %COMPARED_POSTS% posts, with about %COMPARED_WORDS% words in a typi
 [Rust blog](https://github.com/rust-lang/blog.rust-lang.org), which are open source. The connection is that of a slow
 phone, 1.6 Mbit/s and 150 ms until an answer starts. Your site will have other numbers, but the kind of differences stays the same.
 
-As the search service we took the one that Synaps Media runs for the sites it hosts, which uses
-[Meilisearch](https://www.meilisearch.com). It has an adapter of its own that isn't part of this library. Another service
-can be faster or slower, and find other things.
+As the search service we took the one that Synaps Media runs for the sites it hosts. It has an adapter of its own that
+isn't part of this library. Another service can be faster or slower, and find other things.
 
 ## What visitors download
 

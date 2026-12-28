@@ -44,7 +44,7 @@ const ENGINES = {
   sodo: { script: '/sodo/sodo-search.min.js', styles: '/sodo/main.css' },
   ghost: { script: '/lib/loader-ghost.js' },
   pagefind: { script: '/lib/loader-pagefind.js?index=/index/' },
-  ...(SERVICE ? { service: { script: '/service/loader.js?mode=meilisearch' } } : {}),
+  ...(SERVICE ? { service: { script: '/service/loader.js' } } : {}),
 };
 
 /** `slow`: with the delays. `log`: what was downloaded, compressed. */
