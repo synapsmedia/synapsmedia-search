@@ -84,7 +84,7 @@ search comes complete with every page, also when nobody searches.
 | sm-search, with a [Pagefind index](pagefind.md) | %OURS_PAGE% | %PAGEFIND_OPEN%, of which %PAGEFIND_ENGINE% is Pagefind itself | %PAGEFIND_TOTAL% |
 
 The data about your posts comes on top, and depends on your site. See [Comparison](comparison.md) for complete searches
-on a site with %COMPARED_POSTS% posts, how fast they are, and what they find.
+on a real site, how fast they are, and what they find.
 
 ::: warning With code injection
 Ghost's own script still downloads on every page, and the %OURS_PAGE% come on top of its %GHOST_PAGE%. To save that
