@@ -1,3 +1,10 @@
+## [0.12.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.0...v0.12.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* read the JSON settings block also when it comes after the loader ([#21](https://github.com/synapsmedia/synapsmedia-search/issues/21)) ([e9957d3](https://github.com/synapsmedia/synapsmedia-search/commit/e9957d3648cd7ee5de3dcaae9aed69a82e8da854))
+
 # [0.12.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.11.0...v0.12.0) (2026-12-27)
 
 

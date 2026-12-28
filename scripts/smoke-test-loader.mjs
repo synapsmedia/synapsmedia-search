@@ -9,6 +9,8 @@
 //   4. An adapter of the site's own, named by its URL: its options and what it knows of the
 //      page, its highlights, and the settings it brings, below the page's own.
 //   5. Ghost's search without the posts a filter finds (?exclude=).
+//   6. The JSON block above and below a loader that isn't deferred: the same result, also for
+//      a click while the page still loads, and for `#/search`, which can stay sodo's.
 //
 //   npm run build && node scripts/smoke-test-loader.mjs
 import { chromium } from 'playwright';
@@ -40,7 +42,24 @@ const FAKE_SODO = `(function () {
   window.addEventListener('hashchange', function () { if (isSearch()) open(); });
 })();`;
 
+// Code injection with a JSON block, above or below our loader.
+const withBlock = (order, settings) => {
+  const loader = '<script src="/dist/loader-ghost.js"></script>';
+  const block = `<script type="application/json" data-sm-search-config>${settings}</script>`;
+  return `${head()}${ghostTag('/fake-sodo.js')}</head><body>
+    <button data-ghost-search>Search</button><button class="find">Find</button>
+    ${order === 'above' ? block + loader : `${loader}<script src="/slow.js"></script>${block}`}</body></html>`;
+};
+const BLOCK = JSON.stringify({ locale: 'de', labels: { cancel: 'Weg' }, config: { theme: 'dark' }, triggers: { selector: '.find', hotkey: false } });
+
 const server = await startServer({
+  '/block-above': withBlock('above', BLOCK),
+  '/block-below': withBlock('below', BLOCK),
+  '/hash-above': withBlock('above', '{ "triggers": { "hashRouting": false } }'),
+  '/hash-below': withBlock('below', '{ "triggers": { "hashRouting": false } }'),
+  '/hash-ours': withBlock('below', '{}'),
+  '/broken-block': withBlock('below', '{ "locale": '),
+  '/early-click': withBlock('below', '{ "labels": { "cancel": "Weg" } }'),
   '/sodo-url': `${head()}${ghostTag('/dist/loader-ghost.js?theme=auto')}</head><body>
     <button data-ghost-search>Search</button></body></html>`,
   '/exclude': `${head()}${ghostTag('/dist/loader-ghost.js?exclude=tag:hash-no-search')}</head><body>
@@ -213,6 +232,69 @@ try {
     const posts = items.slice(2); // after the author and the tag
     check(posts.length === titles.length && titles.every((title, i) => posts[i].startsWith(title)), message, items);
     check(ghost.filter((url) => url.includes('/content/posts/')).length === (ids?.length ?? 1), 'one request per 100 of them', ghost);
+    await tab.close();
+  }
+
+  console.log("6. the JSON block above and below a loader that isn't deferred");
+  // slow.js, between the loader and the block, holds the parser: long enough to click meanwhile.
+  const slowTab = async (delay = 100) => {
+    const tab = await newTab();
+    await mockGhost(tab);
+    await tab.route('**/slow.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      await route.fulfill({ contentType: 'text/javascript', body: '' });
+    });
+    return tab;
+  };
+  const isOpen = (tab) => tab.evaluate(() => !!document.querySelector('sm-search')?.hasAttribute('open'));
+  for (const order of ['above', 'below']) {
+    const tab = await slowTab();
+    const bundles = trackBundles(tab);
+    await tab.goto(`${server.base}/block-${order}`, { waitUntil: 'networkidle' });
+    check(!bundles.includes('search.js'), `${order}: nothing but the loader loads with the page`, bundles);
+    await tab.keyboard.press('Control+k');
+    await tab.waitForTimeout(200);
+    check(!(await isOpen(tab)), `${order}: "hotkey": false`);
+    await tab.click('.find');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    await type(tab, 'ghost');
+    await tab.waitForTimeout(400);
+    const dialog = await readDialog(tab);
+    check(bundles.includes('locales/de.js'), `${order}: the locale`, bundles);
+    check(dialog.cancel === 'Weg' && dialog.theme === 'dark', `${order}: labels and config`, dialog);
+    await tab.close();
+  }
+  for (const [page, ours, sodo] of [['hash-above', false, 1], ['hash-below', false, 1], ['hash-ours', true, 0]]) {
+    const tab = await slowTab();
+    await tab.goto(`${server.base}/${page}#/search`, { waitUntil: 'networkidle' });
+    await tab.waitForTimeout(200);
+    const opens = await tab.evaluate(() => window.__sodo.opens);
+    check((await isOpen(tab)) === ours && opens === sodo, `${page}: #/search opens ${ours ? 'ours' : "sodo's"} only`, opens);
+    await tab.close();
+  }
+  {
+    const tab = await slowTab(1500);
+    await tab.goto(`${server.base}/early-click`, { waitUntil: 'commit' });
+    // From inside the page: Playwright's own click may wait for the page to finish loading.
+    const state = await tab.waitForFunction(() => {
+      if (!document.documentElement.hasAttribute('data-sm-search-loader')) return null;
+      document.querySelector('[data-ghost-search]').click();
+      return document.readyState;
+    });
+    check(await state.jsonValue() === 'loading', 'a click while the page still loads', await state.jsonValue());
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    check((await readDialog(tab)).cancel === 'Weg', '… opens the dialog, with the settings that came later');
+    check(await tab.evaluate(() => window.__sodo.opens) === 0, '… and not sodo');
+    await tab.close();
+  }
+  {
+    const tab = await slowTab();
+    const warnings = [];
+    tab.on('console', (m) => m.type() === 'warning' && warnings.push(m.text()));
+    await tab.goto(`${server.base}/broken-block`, { waitUntil: 'networkidle' });
+    await tab.click('[data-ghost-search]');
+    await tab.waitForFunction(() => document.querySelector('sm-search')?.hasAttribute('open'));
+    check(warnings.filter((text) => text.includes('not valid JSON')).length === 1, 'a broken block: one warning, and search works', warnings);
     await tab.close();
   }
 } finally {

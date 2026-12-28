@@ -11,7 +11,11 @@
  * Settings, lowest first: the loader's default adapter, its script tag
  * (`data-*`, or the query string of its `src`, the only option through Ghost's
  * `sodoSearch.url`), what `start()` is given, then a
- * `<script type="application/json" data-sm-search-config>` block on the page.
+ * `<script type="application/json" data-sm-search-config>` block, anywhere on the page.
+ *
+ * A loader that isn't deferred runs before the rest of the page is there, block included.
+ * It listens right away, so an early click isn't lost, and takes its settings once the
+ * page is parsed: before anything loads, and before sodo's deferred script runs.
  *
  * On a page that still runs Ghost's sodo-search (this loader added by code
  * injection), it takes over: its listeners run first and stop sodo's, and Ghost's
@@ -99,15 +103,15 @@ function settingsFromParams(params: Record<string, string>): Settings {
   };
 }
 
-/** The page's `<script type="application/json" data-sm-search-config>`, if any. */
-function settingsFromPage(): Settings {
+/** The page's `<script type="application/json" data-sm-search-config>`, if any. While the page is still being parsed, it may come later. */
+function settingsFromPage(parsed: boolean): Settings {
   const block = document.querySelector<HTMLScriptElement>('script[type="application/json"][data-sm-search-config]');
   if (!block) return {};
   try {
     const value = JSON.parse(block.textContent || '{}');
     return value && typeof value === 'object' ? value : {};
   } catch (error) {
-    warn('ignoring the data-sm-search-config block, it is not valid JSON', error);
+    if (parsed) warn('ignoring the data-sm-search-config block, it is not valid JSON', error);
     return {};
   }
 }
@@ -163,27 +167,24 @@ export function start(startOptions: StartOptions): Loader {
 
   const params = scriptParams(own);
   const { script: _s, base, defaultAdapter, ...given } = startOptions;
-  const settings = merge({ adapter: defaultAdapter ?? undefined }, settingsFromParams(params), given, settingsFromPage());
 
   const adminUrl = (ghostTag?.dataset.sodoSearch || location.origin).replace(/\/+$/, '');
   const siteUrl = location.origin + new URL(adminUrl, location.href).pathname.replace(/\/+$/, '');
-  const locale = settings.locale || ghostTag?.dataset.locale || root.lang || 'en';
-  const env: AdapterEnv = { adminUrl, siteUrl, contentApiKey: ghostTag?.dataset.key || null, locale, params };
-  const localePack = pickLocale(locale, __LOCALES__);
 
-  let adapterUrl: string | null = null;
-  if (settings.adapter) {
-    adapterUrl = ADAPTER_NAME.test(settings.adapter)
-      ? `${base}adapters/${settings.adapter}.js`
-      : new URL(settings.adapter, document.baseURI).href;
-  }
-
+  let settings: Settings = {}; // final once the page is parsed, which load() waits for
   let loading: Promise<SearchElement> | null = null;
   let loaded: SearchElement | null = null;
 
   const load = (): Promise<SearchElement> => {
     loading ??= (async () => {
       await domReady();
+      const locale = settings.locale || ghostTag?.dataset.locale || root.lang || 'en';
+      const env: AdapterEnv = { adminUrl, siteUrl, contentApiKey: ghostTag?.dataset.key || null, locale, params };
+      const localePack = pickLocale(locale, __LOCALES__);
+      const adapterUrl = !settings.adapter ? null
+        : ADAPTER_NAME.test(settings.adapter) ? `${base}adapters/${settings.adapter}.js`
+        : new URL(settings.adapter, document.baseURI).href;
+
       const el = (document.querySelector('sm-search') as SearchElement | null)
         ?? (document.body.appendChild(document.createElement('sm-search')) as SearchElement);
 
@@ -242,21 +243,31 @@ export function start(startOptions: StartOptions): Loader {
       .finally(() => standIn && setTimeout(() => standIn.remove(), 300));
   };
 
-  listenForTriggers(
-    {
-      open,
-      intent: () => {
-        load().catch(() => {});
-      },
-    },
-    { ...settings.triggers, takeover },
-  );
+  const intent = () => {
+    load().catch(() => {});
+  };
+  const listen = (parsed: boolean) => {
+    settings = merge({ adapter: defaultAdapter ?? undefined }, settingsFromParams(params), given, settingsFromPage(parsed));
+    // Whether `#/search` in the address is ours to handle is known only once the page is parsed.
+    const stop = listenForTriggers({ open, intent }, { ...settings.triggers, ...(parsed ? {} : { hashRouting: false }), takeover });
+    if (parsed && settings.preload === 'idle') {
+      const idle = (window as any).requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1));
+      const whenIdle = () => idle(intent);
+      if (document.readyState === 'complete') whenIdle();
+      else window.addEventListener('load', whenIdle, { once: true });
+    }
+    return stop;
+  };
 
-  if (settings.preload === 'idle') {
-    const idle = (window as any).requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1));
-    const whenIdle = () => idle(() => load().catch(() => {}));
-    if (document.readyState === 'complete') whenIdle();
-    else window.addEventListener('load', whenIdle, { once: true });
+  if (document.readyState === 'loading') {
+    const stop = listen(false);
+    // 'interactive': parsed, and the deferred scripts (sodo's among them) haven't run yet.
+    document.addEventListener('readystatechange', () => {
+      stop();
+      listen(true);
+    }, { once: true });
+  } else {
+    listen(true);
   }
 
   return { load, open: () => open() };
