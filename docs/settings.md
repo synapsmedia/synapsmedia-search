@@ -54,7 +54,7 @@ Layout, dates and tokens can also be set in CSS, which suits a theme better: see
 | Sections that never show, of `posts`, `pages`, `tags` and `authors` | | `hiddenSections` | none |
 | Results per section before "Show more" | `page-size` | `pageSize` | 10 |
 | Characters to type before it searches | `min-query-length` | `minQueryLength` | 1 |
-| Wait after typing, in milliseconds | `debounce` | `debounce` | 0 with Ghost's search, 100 with Pagefind, otherwise 200 |
+| Wait after typing, in milliseconds | `debounce` | `debounce` | 0 with Ghost's search, 250 with Pagefind, otherwise 200 |
 
 ### Opening
 

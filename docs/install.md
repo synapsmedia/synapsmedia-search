@@ -83,8 +83,8 @@ search comes complete with every page, also when nobody searches.
 | Ghost's own search (sodo-search %GHOST_VERSION%) | %GHOST_PAGE% | %GHOST_OPEN% | %GHOST_TOTAL% |
 | sm-search, with a [Pagefind index](pagefind.md) | %OURS_PAGE% | %PAGEFIND_OPEN%, of which %PAGEFIND_ENGINE% is Pagefind itself | %PAGEFIND_TOTAL% |
 
-The search index comes on top, and its size depends on your site. With Ghost's index, both searches download the titles
-and excerpts of all posts once search opens. Pagefind only downloads the parts that a search needs.
+The data about your posts comes on top, and depends on your site. See [Comparison](comparison.md) for complete searches
+on a site with %COMPARED_POSTS% posts, how fast they are, and what they find.
 
 ::: warning With code injection
 Ghost's own script still downloads on every page, and the %OURS_PAGE% come on top of its %GHOST_PAGE%. To save that

@@ -10,11 +10,14 @@
     "dev": "npm run prepare-files && vitepress dev",
     "build": "npm run prepare-files && vitepress build && node scripts/index-docs.mjs",
     "preview": "vitepress preview",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "compare": "node scripts/compare.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "@synapsmedia/ghost-pagefind-indexer": "^0.1.0",
     "@tryghost/sodo-search": "~1.9.13",
+    "marked": "^18.4.4",
     "node-html-parser": "^9.0.23",
     "pagefind": "^1.6.0",
     "playwright": "^1.63.0",

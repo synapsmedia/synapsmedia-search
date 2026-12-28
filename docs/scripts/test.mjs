@@ -39,7 +39,7 @@ console.log('2. Markdown for AI assistants');
   const files = (await readdir(dist)).filter((name) => /\.(md|txt)$/.test(name));
   check(pages.every((page) => files.includes(`${page.slice(1)}.md`)) && files.includes('llms.txt') && files.includes('llms-full.txt'), 'a file for each page, llms.txt and llms-full.txt', files);
   const texts = Object.fromEntries(await Promise.all(files.map(async (name) => [name, await readFile(join(dist, name), 'utf8')])));
-  const leftovers = Object.entries(texts).filter(([, text]) => /%[A-Z_]{3,}%|^:::|^<(Demo|Playground|SizeChart)|^---\n(title|layout)/m.test(text)).map(([name]) => name);
+  const leftovers = Object.entries(texts).filter(([, text]) => /%[A-Z_]{3,}%|^:::|^<(Demo|Playground|SizeChart|ComparisonChart)|^---\n(title|layout)/m.test(text)).map(([name]) => name);
   check(!leftovers.length, 'no components, containers or placeholders left', leftovers);
   const links = [...new Set(Object.values(texts).flatMap((text) => [...text.matchAll(new RegExp(`${siteUrl.replaceAll('.', '\\.')}([\\w-]+\\.(?:md|txt))`, 'g'))].map((match) => match[1])))];
   check(links.length > 10 && links.every((name) => files.includes(name)), 'their links lead somewhere', links.filter((name) => !files.includes(name)));

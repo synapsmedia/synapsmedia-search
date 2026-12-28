@@ -1,0 +1,226 @@
+{
+  "posts": 300,
+  "words": 650,
+  "ghostIndex": {
+    "excerpts500": 51314,
+    "excerpts150": 24248
+  },
+  "contain": {
+    "async": 56,
+    "linker": 23,
+    "tokio": 13,
+    "borrow checker": 30,
+    "securty": 0,
+    "sruvey": 0
+  },
+  "engines": {
+    "sodo": {
+      "ready": 373,
+      "firstResults": 4,
+      "nextResults": 10,
+      "page": 43768,
+      "code": 3007,
+      "data": 55471,
+      "next": 0,
+      "found": {
+        "async": {
+          "posts": 15,
+          "first": [
+            "Async-await on stable Rust!",
+            "Async-await hits beta!",
+            "Announcing `async fn` and return-position `impl Trait` in traits"
+          ]
+        },
+        "linker": {
+          "posts": 4,
+          "first": [
+            "Faster linking times with 1.90.0 stable on Linux using the LLD linker",
+            "Faster linking times on nightly on Linux using `rust-lld`",
+            "Announcing Rust 1.91.1"
+          ]
+        },
+        "tokio": {
+          "posts": 0,
+          "first": []
+        },
+        "borrow checker": {
+          "posts": 3,
+          "first": [
+            "Enabling the next iteration of the borrow checker on nightly",
+            "Completing the transition to the new borrow checker",
+            "Non-lexical lifetimes (NLL) fully stable"
+          ]
+        },
+        "securty": {
+          "posts": 0,
+          "first": []
+        },
+        "sruvey": {
+          "posts": 0,
+          "first": []
+        }
+      }
+    },
+    "ghost": {
+      "ready": 473,
+      "firstResults": 11,
+      "nextResults": 2,
+      "page": 2750,
+      "code": 30956,
+      "data": 55471,
+      "next": 0,
+      "found": {
+        "async": {
+          "posts": 15,
+          "first": [
+            "Async-await on stable Rust!",
+            "Async-await hits beta!",
+            "Announcing `async fn` and return-position `impl Trait` in traits"
+          ]
+        },
+        "linker": {
+          "posts": 4,
+          "first": [
+            "Faster linking times with 1.90.0 stable on Linux using the LLD linker",
+            "Faster linking times on nightly on Linux using `rust-lld`",
+            "Announcing Rust 1.91.1"
+          ]
+        },
+        "tokio": {
+          "posts": 0,
+          "first": []
+        },
+        "borrow checker": {
+          "posts": 3,
+          "first": [
+            "Enabling the next iteration of the borrow checker on nightly",
+            "Completing the transition to the new borrow checker",
+            "Non-lexical lifetimes (NLL) fully stable"
+          ]
+        },
+        "securty": {
+          "posts": 0,
+          "first": []
+        },
+        "sruvey": {
+          "posts": 0,
+          "first": []
+        }
+      }
+    },
+    "pagefind": {
+      "ready": 428,
+      "firstResults": 1455,
+      "nextResults": 961,
+      "page": 2752,
+      "code": 107387,
+      "data": 102552,
+      "next": 79035,
+      "found": {
+        "async": {
+          "posts": 55,
+          "first": [
+            "Async-await hits beta!",
+            "Async-await on stable Rust!",
+            "Announcing `async fn` and return-position `impl Trait` in traits"
+          ]
+        },
+        "linker": {
+          "posts": 23,
+          "first": [
+            "Faster linking times with 1.90.0 stable on Linux using the LLD linker",
+            "Faster linking times on nightly on Linux using `rust-lld`",
+            "Announcing Rust 1.97.0"
+          ]
+        },
+        "tokio": {
+          "posts": 13,
+          "first": [
+            "Google Summer of Code 2024 results",
+            "Automatic checking of cfgs at compile-time",
+            "Announcing Google Summer of Code 2024 selected projects"
+          ]
+        },
+        "borrow checker": {
+          "posts": 30,
+          "first": [
+            "Enabling the next iteration of the borrow checker on nightly",
+            "Completing the transition to the new borrow checker",
+            "Non-lexical lifetimes (NLL) fully stable"
+          ]
+        },
+        "securty": {
+          "posts": 57,
+          "first": [
+            "crates.io security advisory",
+            "mdBook security advisory",
+            "Security advisory: malicious crate rustdecimal"
+          ]
+        },
+        "sruvey": {
+          "posts": 0,
+          "first": []
+        }
+      }
+    },
+    "service": {
+      "ready": 425,
+      "firstResults": 386,
+      "nextResults": 401,
+      "page": 3942,
+      "code": 19937,
+      "data": 1690,
+      "next": 1668,
+      "found": {
+        "async": {
+          "posts": 56,
+          "first": [
+            "Async-await on stable Rust!",
+            "Async-await hits beta!",
+            "Announcing `async fn` and return-position `impl Trait` in traits"
+          ]
+        },
+        "linker": {
+          "posts": 43,
+          "first": [
+            "Faster linking times with 1.90.0 stable on Linux using the LLD linker",
+            "Announcing Rust 1.91.1",
+            "Demoting i686-pc-windows-gnu to Tier 2"
+          ]
+        },
+        "tokio": {
+          "posts": 14,
+          "first": [
+            "Automatic checking of cfgs at compile-time",
+            "Announcing Google Summer of Code 2024 selected projects",
+            "Announcing Rust 1.68.0"
+          ]
+        },
+        "borrow checker": {
+          "posts": 45,
+          "first": [
+            "Enabling the next iteration of the borrow checker on nightly",
+            "Completing the transition to the new borrow checker",
+            "Non-lexical lifetimes (NLL) fully stable"
+          ]
+        },
+        "securty": {
+          "posts": 51,
+          "first": [
+            "Security Advisory for Cargo (CVE-2026-5222)",
+            "Security Advisory for Cargo (CVE-2026-5223)",
+            "Security advisory for Cargo"
+          ]
+        },
+        "sruvey": {
+          "posts": 39,
+          "first": [
+            "Rust debugging survey 2026 results",
+            "2025 State of Rust Survey Results",
+            "Rust debugging survey 2026"
+          ]
+        }
+      }
+    }
+  }
+}

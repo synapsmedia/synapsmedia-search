@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { comparison } from './comparison.mts';
 import { kb } from './kb.mts';
 import { sizes } from './sizes.mts';
 
@@ -24,6 +25,7 @@ const PLACEHOLDERS: Record<string, string> = {
   GHOST_OPEN: kb(sizes.ghost.open),
   GHOST_TOTAL: kb(sizes.ghost.page + sizes.ghost.open),
   GHOST_VERSION: sizes.ghostVersion,
+  ...comparison,
 };
 export const fillIn = (markdown: string) => markdown.replace(/%([A-Z_]+)%/g, (whole, name: string) => PLACEHOLDERS[name] ?? whole);
 
@@ -36,6 +38,7 @@ export const groups: Group[] = [
     items: [
       { text: 'Install', link: '/install', about: 'Add the search dialog to a Ghost site, with code injection or in Ghost\'s config' },
       { text: 'Full-text search', link: '/pagefind', about: 'Search whole posts with a static Pagefind index: build it, serve it, keep it up to date' },
+      { text: 'Comparison', link: '/comparison', about: 'Ghost\'s own search and three ways to use sm-search: downloads, speed and what they find, measured' },
       { text: 'AI assistants', link: '/ai', about: 'Prompts for common tasks, and these docs as Markdown' },
     ],
   },
