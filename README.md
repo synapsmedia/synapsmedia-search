@@ -3,8 +3,8 @@
 `<sm-search>`: a search dialog for [Ghost](https://ghost.org) sites. It takes the place of Ghost's own search and looks
 like it out of the box. You can restyle it, and let it search whole posts instead of only titles and excerpts.
 
-**[Documentation](https://synapsmedia.github.io/synapsmedia-search/)** ·
-**[Playground](https://synapsmedia.github.io/synapsmedia-search/playground)**
+**[Documentation](https://opensource.synapsmedia.com/synapsmedia-search/)** ·
+**[Playground](https://opensource.synapsmedia.com/synapsmedia-search/playground)**
 
 - **Full-text search without a server**, from a static [Pagefind](https://pagefind.app) index. Or use Ghost's own index,
   or any search engine through an adapter.
@@ -22,14 +22,14 @@ In Ghost Admin, open Settings → Code injection, and add this to the site heade
 ```
 
 Replace `<version>` with the [latest one](https://www.npmjs.com/package/@synapsmedia/search). If you host Ghost yourself,
-you can also [replace Ghost's search in its config](https://synapsmedia.github.io/synapsmedia-search/install#in-ghost-s-config).
+you can also [replace Ghost's search in its config](https://opensource.synapsmedia.com/synapsmedia-search/install#in-ghost-s-config).
 
 Then:
 
-- [Search the whole text of your posts](https://synapsmedia.github.io/synapsmedia-search/pagefind)
-- [Change the settings](https://synapsmedia.github.io/synapsmedia-search/settings) and [the design](https://synapsmedia.github.io/synapsmedia-search/theming)
-- [Use it from JavaScript](https://synapsmedia.github.io/synapsmedia-search/javascript), [add commands](https://synapsmedia.github.io/synapsmedia-search/commands) or [connect your own search engine](https://synapsmedia.github.io/synapsmedia-search/adapters)
-- [Let an AI assistant do it](https://synapsmedia.github.io/synapsmedia-search/ai)
+- [Search the whole text of your posts](https://opensource.synapsmedia.com/synapsmedia-search/pagefind)
+- [Change the settings](https://opensource.synapsmedia.com/synapsmedia-search/settings) and [the design](https://opensource.synapsmedia.com/synapsmedia-search/theming)
+- [Use it from JavaScript](https://opensource.synapsmedia.com/synapsmedia-search/javascript), [add commands](https://opensource.synapsmedia.com/synapsmedia-search/commands) or [connect your own search engine](https://opensource.synapsmedia.com/synapsmedia-search/adapters)
+- [Let an AI assistant do it](https://opensource.synapsmedia.com/synapsmedia-search/ai)
 
 ## What's in `dist/`
 
