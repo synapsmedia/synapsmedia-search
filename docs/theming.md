@@ -1,4 +1,4 @@
-# Styling the search dialog
+# Styling
 
 For theme developers, and for anyone who adds the dialog to a site.
 
@@ -17,6 +17,9 @@ with more control and more work than the one before:
   --sm-search-radius: 0;
 }
 ```
+
+Put it in your theme's CSS, or in a `<style>` tag in Ghost's code injection. The [playground](playground.md) writes it for
+you: change what you like and copy the result.
 
 ## You and the site's owner
 
@@ -44,6 +47,24 @@ different inside a media query.
 | `list-images` | A small image next to each title and two lines of text |
 | `grid` | Posts as cards with an image, in a wider dialog. Two columns on a phone |
 | `compact` | Titles only, one line each |
+
+### `list`
+
+<Demo layout="list" />
+
+### `list-images`
+
+<Demo layout="list-images" />
+
+### `grid`
+
+<Demo layout="grid" dates :height="560" />
+
+### `compact`
+
+<Demo layout="compact" dates :height="400" />
+
+### Good to know
 
 Pages stand above the posts, so they are text only in every layout.
 
@@ -74,7 +95,7 @@ A token applies in light and dark. If your theme has both, change the value in t
 ```
 
 or let the tokens point at variables that change by themselves, as in the first example. The dialog's own dark colours
-are used with `theme="dark"` or `theme="auto"` (see the [settings](../README.md#settings)).
+are used with `theme="dark"` or `theme="auto"` (see the [settings](settings.md)).
 
 Sizes are multiples of `rem`, which is not the page's: it is 10px, as in Ghost's search. Change that one token to scale
 the whole dialog, or set it to `0.625rem` to follow the page's font size.
@@ -181,7 +202,7 @@ sm-search::part(item-entry) { border-radius: 8px; }
 | `filter-icon`, `filter-icon-year`, `filter-icon-tag`, `filter-icon-author` | The calendar, "#" and author's picture (or initial) in it |
 | `filter-or` | "or", between two values of the same kind |
 | `filter-offer`, `filter-key` | The suggested filter after the text, and its "Tab" |
-| `message`, `message-error` | What a [command](../README.md#commands) said, under the search field: every message, or one about an error |
+| `message`, `message-error` | What a [command](commands.md) said, under the search field: every message, or one about an error |
 | `results` | The scrolling list |
 | `section`, `section-posts`, `section-pages`, `section-tags`, `section-authors` | A group of results: all of them, or one |
 | `section-title`, `show-more` | A group's name, and its button for more results |

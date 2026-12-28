@@ -1,0 +1,180 @@
+{
+  "site": "allenc.com",
+  "words": 714,
+  "contain": {
+    "keyboard": 26,
+    "coffee": 13,
+    "netflix": 22,
+    "remote work": 20,
+    "keybord": 0,
+    "kyeboard": 0
+  },
+  "found": {
+    "sodo": {
+      "keyboard": {
+        "posts": 8
+      },
+      "coffee": {
+        "posts": 3
+      },
+      "netflix": {
+        "posts": 4
+      },
+      "remote work": {
+        "posts": 3
+      },
+      "keybord": {
+        "posts": 0
+      },
+      "kyeboard": {
+        "posts": 0
+      }
+    },
+    "ghost": {
+      "keyboard": {
+        "posts": 8
+      },
+      "coffee": {
+        "posts": 3
+      },
+      "netflix": {
+        "posts": 4
+      },
+      "remote work": {
+        "posts": 3
+      },
+      "keybord": {
+        "posts": 0
+      },
+      "kyeboard": {
+        "posts": 0
+      }
+    },
+    "pagefind": {
+      "keyboard": {
+        "posts": 26
+      },
+      "coffee": {
+        "posts": 13
+      },
+      "netflix": {
+        "posts": 22
+      },
+      "remote work": {
+        "posts": 20
+      },
+      "keybord": {
+        "posts": 30
+      },
+      "kyeboard": {
+        "posts": 0
+      }
+    },
+    "service": {
+      "keyboard": {
+        "posts": 26
+      },
+      "coffee": {
+        "posts": 13
+      },
+      "netflix": {
+        "posts": 22
+      },
+      "remote work": {
+        "posts": 24
+      },
+      "keybord": {
+        "posts": 30
+      },
+      "kyeboard": {
+        "posts": 26
+      }
+    }
+  },
+  "editions": [
+    {
+      "posts": 300,
+      "ghostIndex": 77261,
+      "engines": {
+        "sodo": {
+          "ready": 394,
+          "firstResults": 8,
+          "nextResults": 9,
+          "page": 43768,
+          "code": 3007,
+          "data": 78274,
+          "next": 0
+        },
+        "ghost": {
+          "ready": 478,
+          "firstResults": 6,
+          "nextResults": 12,
+          "page": 2750,
+          "code": 30956,
+          "data": 78274,
+          "next": 0
+        },
+        "pagefind": {
+          "ready": 425,
+          "firstResults": 1146,
+          "nextResults": 924,
+          "page": 2752,
+          "code": 107387,
+          "data": 86512,
+          "next": 71109
+        },
+        "service": {
+          "ready": 427,
+          "firstResults": 471,
+          "nextResults": 484,
+          "page": 3938,
+          "code": 19937,
+          "data": 2063,
+          "next": 1980
+        }
+      }
+    },
+    {
+      "posts": 832,
+      "ghostIndex": 211553,
+      "engines": {
+        "sodo": {
+          "ready": 418,
+          "firstResults": 13,
+          "nextResults": 3,
+          "page": 43768,
+          "code": 3007,
+          "data": 212566,
+          "next": 0
+        },
+        "ghost": {
+          "ready": 481,
+          "firstResults": 308,
+          "nextResults": 9,
+          "page": 2750,
+          "code": 30956,
+          "data": 212566,
+          "next": 0
+        },
+        "pagefind": {
+          "ready": 429,
+          "firstResults": 1439,
+          "nextResults": 1048,
+          "page": 2752,
+          "code": 107387,
+          "data": 145803,
+          "next": 95816
+        },
+        "service": {
+          "ready": 431,
+          "firstResults": 475,
+          "nextResults": 479,
+          "page": 3939,
+          "code": 19937,
+          "data": 1986,
+          "next": 2042
+        }
+      }
+    }
+  ]
+}

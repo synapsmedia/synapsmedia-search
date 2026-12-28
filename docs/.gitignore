@@ -1,0 +1,8 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+# made by scripts/prepare.mjs
+public/sm-search/
+public/sample/
+# what scripts/compare.mjs read from a site
+.compare/

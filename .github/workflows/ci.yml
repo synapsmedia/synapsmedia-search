@@ -21,3 +21,25 @@ jobs:
       - run: npm run size
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm test
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            docs/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm ci --ignore-scripts
+        working-directory: docs
+      - run: npm run build
+        working-directory: docs
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: docs
+      - run: npm test
+        working-directory: docs
