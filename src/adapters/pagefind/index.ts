@@ -105,9 +105,12 @@ export class PagefindAdapter implements SearchAdapter {
     return this.#fallback?.name ?? 'pagefind';
   }
 
-  /** A new word can need another piece of the index, so wait a little; 0 on the Ghost fallback. */
+  /**
+   * Every search downloads the texts it shows, so wait for a pause in the typing: at 100 ms there was
+   * a search for nearly every letter, and more text for half a word than for the word. 0 on the Ghost fallback.
+   */
   get debounce(): number | undefined {
-    return this.#fallback ? this.#fallback.debounce : 100;
+    return this.#fallback ? this.#fallback.debounce : 250;
   }
 
   constructor(options: PagefindAdapterOptions) {
