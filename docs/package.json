@@ -1,0 +1,23 @@
+{
+  "name": "synapsmedia-search-docs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "prepare-files": "node scripts/prepare.mjs",
+    "dev": "npm run prepare-files && vitepress dev",
+    "build": "npm run prepare-files && vitepress build && node scripts/index-docs.mjs",
+    "preview": "vitepress preview",
+    "test": "node scripts/test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "node-html-parser": "^9.0.23",
+    "pagefind": "^1.6.0",
+    "playwright": "^1.63.0",
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.48"
+  }
+}
