@@ -4,7 +4,7 @@ import { kb } from './kb.mts';
 import { sizes } from './sizes.mts';
 
 /** Where the site is published. The workflow sets it, a domain of our own included. */
-export const siteUrl = `${(process.env.DOCS_URL || 'https://synapsmedia.github.io/synapsmedia-search').replace(/\/+$/, '')}/`;
+export const siteUrl = `${(process.env.DOCS_URL || 'https://opensource.synapsmedia.com/synapsmedia-search').replace(/\/+$/, '')}/`;
 export const base = new URL(siteUrl).pathname;
 export const repository = 'https://github.com/synapsmedia/synapsmedia-search';
 export const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
