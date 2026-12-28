@@ -1,3 +1,10 @@
+## [0.12.2](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.1...v0.12.2) (2026-12-28)
+
+
+### Performance Improvements
+
+* wait 250 ms before searching a Pagefind index, so half-typed words download nothing ([#22](https://github.com/synapsmedia/synapsmedia-search/issues/22)) ([564cbfe](https://github.com/synapsmedia/synapsmedia-search/commit/564cbfeebee595c3fc7bb4a3a40b5227a4779933))
+
 ## [0.12.1](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.0...v0.12.1) (2026-12-28)
 
 
