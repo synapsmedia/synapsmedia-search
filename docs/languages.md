@@ -9,7 +9,7 @@ To use another language than the site's, set [`locale`](settings.md#search-engin
 
 ## Change a text
 
-In the [JSON block](settings.md#in-a-json-block), above the loader's script, or with `target.labels` in JavaScript:
+In a [JSON block](settings.md#in-a-json-block) on the page, or with `target.labels` in JavaScript:
 
 ```html
 <script type="application/json" data-sm-search-config>

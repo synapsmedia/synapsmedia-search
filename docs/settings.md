@@ -16,7 +16,7 @@ On a script tag of your own, `data-*` attributes do the same: `data-layout="grid
 
 ## In a JSON block
 
-For example in code injection, **above** the loader's script:
+Anywhere on the page, for example in code injection:
 
 ```html
 <script type="application/json" data-sm-search-config>
@@ -30,8 +30,8 @@ For example in code injection, **above** the loader's script:
 <script src="%CDN%/loader-ghost.js"></script>
 ```
 
-The loader reads the block as soon as it runs, so below it the block comes too late. When you installed the search in
-Ghost's config, the block can be anywhere on the page.
+If the block changes the search button or the shortcut, put it above the loader. Below it, those two only apply once
+the browser has read the whole page.
 
 ## All settings
 
