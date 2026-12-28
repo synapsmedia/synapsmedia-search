@@ -33,9 +33,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # An exact version, for its npm (11.21.3): with older ones, `npm audit signatures` stops
+      # with EMISSINGSIGNATUREKEY when the registry's CDN has an outdated copy of a package's
+      # attestations (npm/cli#10300).
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.24.0
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm audit signatures
