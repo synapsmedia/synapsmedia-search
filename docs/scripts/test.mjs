@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from 'vitepress';
 import { base, groups, siteUrl, version } from '../.vitepress/site.mts';
+import { files, PAGEFIND_FILES } from '../.vitepress/sizes.mts';
 
 const docs = join(import.meta.dirname, '..');
 const dist = join(docs, '.vitepress/dist');
@@ -38,7 +39,7 @@ console.log('2. Markdown for AI assistants');
   const files = (await readdir(dist)).filter((name) => /\.(md|txt)$/.test(name));
   check(pages.every((page) => files.includes(`${page.slice(1)}.md`)) && files.includes('llms.txt') && files.includes('llms-full.txt'), 'a file for each page, llms.txt and llms-full.txt', files);
   const texts = Object.fromEntries(await Promise.all(files.map(async (name) => [name, await readFile(join(dist, name), 'utf8')])));
-  const leftovers = Object.entries(texts).filter(([, text]) => /%[A-Z]{3,}%|^:::|^<(Demo|Playground)|^---\n(title|layout)/m.test(text)).map(([name]) => name);
+  const leftovers = Object.entries(texts).filter(([, text]) => /%[A-Z_]{3,}%|^:::|^<(Demo|Playground|SizeChart)|^---\n(title|layout)/m.test(text)).map(([name]) => name);
   check(!leftovers.length, 'no components, containers or placeholders left', leftovers);
   const links = [...new Set(Object.values(texts).flatMap((text) => [...text.matchAll(new RegExp(`${siteUrl.replaceAll('.', '\\.')}([\\w-]+\\.(?:md|txt))`, 'g'))].map((match) => match[1])))];
   check(links.length > 10 && links.every((name) => files.includes(name)), 'their links lead somewhere', links.filter((name) => !files.includes(name)));
@@ -160,6 +161,29 @@ try {
     check(!page.problems.length, 'no errors', page.problems);
     await page.context().close();
   }
+
+  console.log('8. The sizes in Install count what a visitor downloads');
+  await Promise.all(Object.entries(files).map(async ([adapter, expected]) => {
+    const page = await browser.newPage();
+    const loaded = [];
+    page.on('request', (request) => loaded.push(new URL(request.url()).pathname.slice(base.length)));
+    await page.route('https://ghost.test/**', (route) => route.abort());
+    await page.route(`${home}sizes-test`, (route) => route.fulfill({ contentType: 'text/html', body: `<link rel="icon" href="data:,"><button data-ghost-search>Search</button>
+      <script src="${base}sm-search/loader-${adapter}.js?index=${base}sample/index/" data-sodo-search="https://ghost.test/" data-key="1" data-locale="tr"></script>` }));
+    await page.goto(`${home}sizes-test`, { waitUntil: 'networkidle' });
+    const scripts = () => loaded.filter((path) => path.startsWith('sm-search/')).map((path) => path.slice('sm-search/'.length));
+    check(scripts().join() === `loader-${adapter}.js`, `${adapter}: the page loads the loader only`, scripts());
+    await page.click('button');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    const opened = scripts().slice(1);
+    check([...opened].sort().join() === [...expected].sort().join(), `${adapter}: opening search loads the files counted`, { opened, expected });
+    if (adapter === 'pagefind') {
+      const engine = loaded.filter((path) => /^sample\/index\/(pagefind[\w-]*\.js|wasm.*)$/.test(path)).map((path) => path.split('/').pop());
+      check([...engine].sort().join() === [...PAGEFIND_FILES].sort().join(), 'and those of Pagefind itself', engine);
+    }
+    await page.close();
+  }));
 } finally {
   await browser.close();
   server?.server?.close?.();

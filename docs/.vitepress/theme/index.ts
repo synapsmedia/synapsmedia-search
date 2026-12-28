@@ -6,6 +6,7 @@ import Layout from './Layout.vue';
 import Demo from './components/Demo.vue';
 import HomePage from './components/HomePage.vue';
 import Playground from './components/Playground.vue';
+import SizeChart from './components/SizeChart.vue';
 
 export default {
   extends: DefaultTheme,
@@ -14,6 +15,7 @@ export default {
     app.component('Demo', Demo);
     app.component('HomePage', HomePage);
     app.component('Playground', Playground);
+    app.component('SizeChart', SizeChart);
     if (import.meta.env.SSR) return;
     // Results open without loading the whole page again.
     document.addEventListener('sm-search:select', (event) => {

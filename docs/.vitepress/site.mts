@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { kb } from './kb.mts';
+import { sizes } from './sizes.mts';
 
 /** Where the site is published. The workflow sets it, a domain of our own included. */
 export const siteUrl = `${(process.env.DOCS_URL || 'https://synapsmedia.github.io/synapsmedia-search').replace(/\/+$/, '')}/`;
@@ -11,8 +13,19 @@ const PLACEHOLDERS: Record<string, string> = {
   VERSION: version,
   CDN: `https://cdn.jsdelivr.net/npm/@synapsmedia/search@${version}/dist`,
   SITE: siteUrl.replace(/\/$/, ''),
+  // The table of download sizes
+  OURS_PAGE: kb(sizes.ours.page),
+  OURS_OPEN: kb(sizes.ours.open),
+  OURS_TOTAL: kb(sizes.ours.page + sizes.ours.open),
+  PAGEFIND_OPEN: kb(sizes.pagefind.open),
+  PAGEFIND_TOTAL: kb(sizes.pagefind.page + sizes.pagefind.open),
+  PAGEFIND_ENGINE: kb(sizes.pagefind.engine),
+  GHOST_PAGE: kb(sizes.ghost.page),
+  GHOST_OPEN: kb(sizes.ghost.open),
+  GHOST_TOTAL: kb(sizes.ghost.page + sizes.ghost.open),
+  GHOST_VERSION: sizes.ghostVersion,
 };
-export const fillIn = (markdown: string) => markdown.replace(/%(VERSION|CDN|SITE)%/g, (_, name: string) => PLACEHOLDERS[name]);
+export const fillIn = (markdown: string) => markdown.replace(/%([A-Z_]+)%/g, (whole, name: string) => PLACEHOLDERS[name] ?? whole);
 
 export interface Group { text: string; items: { text: string; link: string; about: string }[] }
 

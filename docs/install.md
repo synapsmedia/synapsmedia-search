@@ -72,11 +72,24 @@ address. What's new is in the [changelog](https://github.com/synapsmedia/synapsm
 
 ## What your visitors download
 
-| When | What | Size (gzip) |
-|---|---|---|
-| Every page | The loader | about 3 KB |
-| A visitor points at a search button, or opens search | The dialog, the adapter and the language | about 25 to 35 KB |
-| The first search | Ghost's search index, or the parts of the Pagefind index that the search needs | depends on your site |
+A page only loads a small script. The dialog comes when somebody points at a search button or opens search. Ghost's own
+search comes complete with every page, also when nobody searches.
+
+<SizeChart />
+
+| | Every page | When search opens | Together |
+|---|---|---|---|
+| sm-search, with Ghost's index | %OURS_PAGE% | %OURS_OPEN% | %OURS_TOTAL% |
+| Ghost's own search (sodo-search %GHOST_VERSION%) | %GHOST_PAGE% | %GHOST_OPEN% | %GHOST_TOTAL% |
+| sm-search, with a [Pagefind index](pagefind.md) | %OURS_PAGE% | %PAGEFIND_OPEN%, of which %PAGEFIND_ENGINE% is Pagefind itself | %PAGEFIND_TOTAL% |
+
+The search index comes on top, and its size depends on your site. With Ghost's index, both searches download the titles
+and excerpts of all posts once search opens. Pagefind only downloads the parts that a search needs.
+
+::: warning With code injection
+Ghost's own script still downloads on every page, and the %OURS_PAGE% come on top of its %GHOST_PAGE%. To save that
+download, set the script [in Ghost's config](#in-ghost-s-config).
+:::
 
 ## If it doesn't work
 
