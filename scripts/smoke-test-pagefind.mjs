@@ -1,7 +1,7 @@
 // The Pagefind adapter against real indexes, built here with the pagefind package and
 // pagefindRecord(). The site is this test's own server; Ghost's search index is a fixture.
 //   A. sections, badges, highlights, "Show more"; nothing loads before a visitor reaches
-//      for search, and the Ghost adapter is never downloaded;
+//      for search, the Ghost adapter is never downloaded, and no text for a word half typed;
 //   B. Turkish typed without Turkish letters finds the word, shown in its own spelling;
 //   C. metadata that isn't text (visibility, kind, image URLs) is not searched;
 //   D. no index, or a broken one: Ghost's own search;
@@ -207,6 +207,20 @@ try {
   }
   check(!(await details(a.tab)).more, 'no button after the last');
   check((await a.search('zzzqqq')).items.length === 0, 'no matches');
+
+  // Letter by letter, as people type: "ka" finds other posts than "kahve".
+  const typed = await openSite(siteFiles);
+  await typed.tab.evaluate(() => {
+    window.searches = [];
+    document.addEventListener('sm-search:results', (event) => window.searches.push(event.detail.query));
+  });
+  await typed.tab.keyboard.type('kahve', { delay: 120 });
+  await typed.tab.waitForFunction(() => window.searches.includes('kahve'));
+  const searches = await typed.tab.evaluate(() => window.searches);
+  const texts = typed.requests.filter((p) => p.endsWith('.pf_fragment')).length;
+  check(searches.join() === 'kahve' && texts === 1, 'typed letter by letter: one search, and only the text it shows', { searches, texts });
+  await typed.close();
+
   for (const query of ['aple', 'olmayan']) {
     const none = await a.search(query);
     check(none.items.length === 0, `${query}: not every page with an "${query[0]}"`, none.items);
