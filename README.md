@@ -11,7 +11,7 @@ like it out of the box. You can restyle it, and let it search whole posts instea
 - **Light:** a page loads about 3 KB. The rest comes when a visitor reaches for search.
 - **Your design:** four layouts, 60 design tokens, `::part()` and templates.
 - **Filters** by year, tag and author, in the search field.
-- **46 languages** besides English.
+- **48 languages** besides English.
 
 ## Use it
 

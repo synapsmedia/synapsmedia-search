@@ -18,7 +18,7 @@ const features = [
   ['Weighs next to nothing', 'A page loads 3 KB. The rest comes when somebody reaches for the search button.', '/install'],
   ['Wears your design', 'Four layouts, 60 design tokens, and templates for when that isn’t enough.', '/theming'],
   ['Narrows down', '“garden 2026” offers the year as a filter. Tags and authors work the same way, and there is nothing to set up.', '/filters'],
-  ['Speaks 46 languages', 'It follows your site’s language, right-to-left scripts included. Every text can be changed.', '/languages'],
+  ['Speaks 48 languages', 'It follows your site’s language, right-to-left scripts included. Every text can be changed.', '/languages'],
 ] as const;
 </script>
 
