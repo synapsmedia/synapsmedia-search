@@ -1,3 +1,10 @@
+# [0.13.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.2...v0.13.0) (2026-12-30)
+
+
+### Features
+
+* leave common words out of a Pagefind search, from a list per language or your own (stopWords) ([#26](https://github.com/synapsmedia/synapsmedia-search/issues/26)) ([093f17b](https://github.com/synapsmedia/synapsmedia-search/commit/093f17bc35cc163d9fdf464286031d894d836a4e))
+
 ## [0.12.2](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.1...v0.12.2) (2026-12-28)
 
 
