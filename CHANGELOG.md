@@ -1,3 +1,10 @@
+# [0.14.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.13.0...v0.14.0) (2026-12-30)
+
+
+### Features
+
+* pages among the posts, in one list called "Posts & Pages" ([#28](https://github.com/synapsmedia/synapsmedia-search/issues/28)) ([b9c5f7a](https://github.com/synapsmedia/synapsmedia-search/commit/b9c5f7acf2595b1c2692259e71270a2e8835f226))
+
 # [0.13.0](https://github.com/synapsmedia/synapsmedia-search/compare/v0.12.2...v0.13.0) (2026-12-30)
 
 
