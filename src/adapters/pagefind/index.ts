@@ -97,15 +97,14 @@ interface IndexOptions {
 }
 type Where = Record<string, { any: string[] }>;
 
-const SECTIONS = [
+/** Next to the posts. */
+const SIDE_SECTIONS = [
   { id: 'authors', kind: 'author' },
   { id: 'tags', kind: 'tag' },
-  { id: 'pages', kind: 'page' },
-  { id: 'posts' },
 ];
 
-/** Pages before "Show more": they stand above the posts, also when they match less well. */
-const PAGES_SHOWN = 3;
+/** How many of the best pages can go first for their title (see #titledFirst). */
+const TITLED_PAGES = 3;
 
 /**
  * What a match in each field of `meta` counts for, next to 1 for a word in the text; an index
@@ -122,6 +121,11 @@ interface Pending {
   words: string;
   /** By date, a group per index, since strays are a matter of one index (see isStray). Else one group. */
   groups: PagefindResult[][];
+}
+interface Found {
+  id: string;
+  groups: PagefindResult[][];
+  includesPages?: boolean;
 }
 
 export class PagefindAdapter implements SearchAdapter {
@@ -225,20 +229,21 @@ export class PagefindAdapter implements SearchAdapter {
     const words = withoutStopWords(query, stopWords);
     // The searches only read what is in memory by now, or the same pieces of the index.
     const [found, offer, available] = await Promise.all([
-      this.#find(pagefind, words, ctx, counts),
+      this.#find(pagefind, query, words, ctx, counts),
       this.#suggest(pagefind, query, ctx, counts, stopWords).catch(() => undefined), // results matter more
       this.#available(pagefind, ctx.filters, counts),
     ]);
     ctx.signal.throwIfAborted(); // a newer query is running: don't download this one's results
 
     const pending = new Map<string, Pending>(found.map(({ id, groups }) => [id, { query, words, groups }]));
-    const pages = await Promise.all(found.map(({ id }) => this.#nextPage(pending.get(id)!, id === 'pages' ? PAGES_SHOWN : pageSize(ctx))));
+    const pages = await Promise.all(found.map(({ id }) => this.#nextPage(pending.get(id)!, pageSize(ctx))));
     ctx.signal.throwIfAborted();
 
     this.#pending = pending;
     this.#offered = (kind, value) => !!available[kind]?.[value] && !ctx.filters.some((filter) => filter.id === kind && filter.value === value);
-    const sections = found.map(({ id }, i): SearchSection => ({
+    const sections = found.map(({ id, includesPages }, i): SearchSection => ({
       id,
+      includesPages,
       items: pages[i].items.map((item) => this.#withFilter(item)),
       hasMore: pages[i].hasMore,
       canSortByDate: id === 'posts' && !!counts.year,
@@ -262,17 +267,39 @@ export class PagefindAdapter implements SearchAdapter {
     return item;
   }
 
-  /** The matches of each section, best or newest first. */
-  async #find(pagefind: PagefindModule, query: string, ctx: SearchContext, counts: FilterCounts): Promise<{ id: string; groups: PagefindResult[][] }[]> {
-    const posts = async () => {
-      const byDate = counts.year && (ctx.newestFirst || !query.trim());
-      return { id: 'posts', groups: byDate ? await this.#newest(pagefind, query, ctx.filters, counts) : [await this.#posts(pagefind, query, ctx.filters, counts)] };
+  /** The matches of each section, best or newest first. `query` is `typed` without its stop words. */
+  async #find(pagefind: PagefindModule, typed: string, query: string, ctx: SearchContext, counts: FilterCounts): Promise<Found[]> {
+    const posts = async (): Promise<Found> => {
+      if (counts.year && (ctx.newestFirst || !query.trim())) return { id: 'posts', groups: await this.#newest(pagefind, query, ctx.filters, counts) };
+      // Filters and dates are about posts: next to those, pages would only be in the way.
+      const includesPages = !!query.trim() && !ctx.filters.length && !!counts.kind?.page && !ctx.hiddenSections?.includes('pages');
+      const group = includesPages ? await this.#postsAndPages(pagefind, typed, query, ctx) : await this.#posts(pagefind, query, ctx.filters, counts);
+      return { id: 'posts', groups: [group], includesPages };
     };
     // Without a query, everything would match. An index without kinds, made from a site's HTML: everything is a post.
     if (!query.trim() || !counts.kind) return [await posts()];
-    // Filters are about posts: next to one, pages would only be in the way.
-    const sections = SECTIONS.filter(({ id }) => id !== 'pages' || !ctx.filters.length);
-    return Promise.all(sections.map(async ({ id, kind }) => (kind ? { id, groups: [await this.#matches(pagefind, query, { kind: { any: [kind] } })] } : posts())));
+    const side = SIDE_SECTIONS.map(async ({ id, kind }) => ({ id, groups: [await this.#matches(pagefind, query, { kind: { any: [kind] } })] }));
+    return Promise.all([...side, posts()]);
+  }
+
+  /** Posts and pages in one list, the best first. */
+  async #postsAndPages(pagefind: PagefindModule, typed: string, query: string, ctx: SearchContext): Promise<PagefindResult[]> {
+    const [all, pages] = await Promise.all([['post', 'page'], ['page']].map((any) => this.#matches(pagefind, query, { kind: { any } })));
+    ctx.signal.throwIfAborted();
+    // These texts are needed anyway: don't let them wait for the pages' titles. Pagefind downloads each only once.
+    void Promise.allSettled(all.slice(0, pageSize(ctx)).map((result) => result.data()));
+    return this.#titledFirst(all, pages, [typed, query]);
+  }
+
+  /** "About" is most likely meant for the page of that name, not for the posts with "about" in their titles. */
+  async #titledFirst(all: PagefindResult[], pages: PagefindResult[], queries: string[]): Promise<PagefindResult[]> {
+    const best = pages.slice(0, TITLED_PAGES);
+    const loaded = await Promise.allSettled(best.map((page) => page.data()));
+    const titled = new Set(best.filter((_, i) => {
+      const entry = loaded[i];
+      return entry.status === 'fulfilled' && queries.some((query) => startsWithWords(showDotlessI(entry.value.meta.title ?? ''), query));
+    }).map(({ id }) => id));
+    return [...all.filter(({ id }) => titled.has(id)), ...all.filter(({ id }) => !titled.has(id))];
   }
 
   async #matches(pagefind: PagefindModule, query: string, filters: Where): Promise<PagefindResult[]> {
@@ -443,6 +470,13 @@ function withoutTitle({ text, ranges }: Excerpt, title: string, content: string)
 function matchedWords({ text, ranges }: Excerpt, { tags = '', authors = '' }: PagefindData['meta']): string[] {
   if (ranges.length) return ranges.map(([from, to]) => text.slice(from, to));
   return showDotlessI(`${tags} ${authors}`).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+}
+
+/** Whether the text starts with these words, the last of which can be unfinished. */
+function startsWithWords(text: string, words: string): boolean {
+  const plain = (value: string) => fold(value.normalize('NFC')).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ');
+  const start = plain(words);
+  return !!start && plain(text).startsWith(start);
 }
 
 /**

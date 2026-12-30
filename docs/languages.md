@@ -28,6 +28,7 @@ In a [JSON block](settings.md#in-a-json-block) on the page, or with `target.labe
 | `cancel` | Cancel |
 | `clearSearch` | Clear search |
 | `posts` | Posts |
+| `postsAndPages` | Posts & Pages |
 | `pages` | Pages |
 | `authors` | Authors |
 | `tags` | Tags |
@@ -54,6 +55,9 @@ From weakest to strongest:
 2. the language's own texts;
 3. texts from an [adapter](adapters.md), such as ones the site's owner chose in a dashboard;
 4. the `labels` of the page.
+
+The results are called `postsAndPages` when pages can be among them, and `posts` otherwise. If you only change `posts`,
+your text is used for both.
 
 All texts of all languages are in one file, for tools that want to show them: `%CDN%/labels.json`.
 

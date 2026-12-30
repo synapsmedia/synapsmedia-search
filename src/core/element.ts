@@ -13,7 +13,7 @@ import type {
   Translations,
 } from './types';
 import { Commands } from './commands';
-import { cleanStrings, DEFAULT_LABELS, dirForLocale } from './i18n';
+import { cleanStrings, dirForLocale, mergeLabels } from './i18n';
 import { DIALOG_STYLES, LAYOUTS } from './dialog-styles';
 import { FieldFilters } from './filters';
 import { lockBodyScroll, unlockBodyScroll } from './scroll-lock';
@@ -88,7 +88,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   #translations: Translations = {};
   #siteLabels: Translations = {};
   #pageLabels: Translations = {};
-  #labels: SynapsMediaSearchLabels & Translations = { ...DEFAULT_LABELS };
+  #labels: SynapsMediaSearchLabels & Translations = mergeLabels();
   #siteConfig: SearchConfig = {};
   #pageConfig: SearchConfig = {};
   /** The `theme` attribute as the page set it; null when the element reflects a config theme. */
@@ -458,7 +458,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
   }
 
   #updateLabels() {
-    this.#labels = { ...DEFAULT_LABELS, ...this.#translations, ...this.#siteLabels, ...this.#pageLabels };
+    this.#labels = mergeLabels(this.#translations, this.#siteLabels, this.#pageLabels);
     if (!this.#input) return;
     this.#syncValueUi();
     this.#input.setAttribute('aria-label', this.#labels.searchPlaceholder);
@@ -709,11 +709,16 @@ export class SynapsMediaSearchElement extends HTMLElement {
 
   /** Without the sections that `config.hiddenSections` names, nor the filters that go with them. */
   #withoutHidden(response: SearchResponse): SearchResponse {
-    const { hiddenSections } = this.config;
-    if (!Array.isArray(hiddenSections) || !hiddenSections.length) return response;
+    const hiddenSections = this.#hiddenSections;
+    if (!hiddenSections.length) return response;
     const { sections, suggestion } = response;
     const offered = suggestion && !hiddenSections.includes(`${suggestion.id}s`); // tag → tags, author → authors
     return { ...response, sections: sections.filter(({ id }) => !hiddenSections.includes(id)), suggestion: offered ? suggestion : undefined };
+  }
+
+  get #hiddenSections(): readonly string[] {
+    const { hiddenSections } = this.config;
+    return Array.isArray(hiddenSections) ? hiddenSections : [];
   }
 
   #context(signal: AbortSignal): SearchContext {
@@ -723,6 +728,7 @@ export class SynapsMediaSearchElement extends HTMLElement {
       dir: this.dir,
       filters: this.#filters.chosen,
       newestFirst: this.#newestFirst,
+      hiddenSections: this.#hiddenSections,
       element: this,
       t: (key, fallback) => this.t(key, fallback),
     };
@@ -786,7 +792,8 @@ export class SynapsMediaSearchElement extends HTMLElement {
     setPart(sectionEl, `section section-${section.id.replace(/[^\w-]/g, '-')}`);
     sectionEl.dataset.sectionId = section.id;
 
-    const label = section.label ?? (SECTION_LABELS[section.id] ? this.#labels[SECTION_LABELS[section.id]] : undefined);
+    const name = section.id === 'posts' && section.includesPages ? 'postsAndPages' : SECTION_LABELS[section.id];
+    const label = section.label ?? (name ? this.#labels[name] : undefined);
     if (label) {
       const title = document.createElement('p');
       setPart(title, 'section-title');

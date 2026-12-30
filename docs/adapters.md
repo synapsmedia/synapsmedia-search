@@ -39,6 +39,7 @@ their names in the visitor's language. A section of your own needs a `label`.
 |---|---|
 | `id`, `items` | Needed |
 | `label` | The name of a section of your own |
+| `includesPages` | For `posts`: pages can be among them. Its name is then "Posts & Pages" |
 | `hasMore` | There are more results than these. Needs `loadMore` |
 | `canSortByDate` | Shows "Newest first" |
 
@@ -78,6 +79,7 @@ Every function gets a context:
 | `signal` | Cancels a search that isn't needed any more |
 | `locale`, `dir` | The language, and `ltr` or `rtl` |
 | `filters`, `newestFirst` | What the visitor chose: see below |
+| `hiddenSections` | The site's setting. When it has `pages`, leave pages out of `posts` too. The dialog hides the other sections itself |
 | `element` | The `<sm-search>` element |
 | `t(key, fallback)` | A text in the visitor's language. Name texts of your own `<adapter>.<key>` |
 
