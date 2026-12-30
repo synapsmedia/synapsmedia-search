@@ -124,6 +124,8 @@ loader-pagefind.js?index=/search-index/&stop-words=en
 | `tr` | Turkish |
 
 - A search of nothing but common words, such as "how to", still looks for those words.
+- Exact titles can rank a little lower, because only the words that are left count: "What is Ghost?" becomes a search
+  for "Ghost". In quotes, all the words count, and the post is found by its title again.
 - The index stays the same, so you can turn this on and off without building it again.
 
 To choose the words yourself, list them in a [JSON block](settings.md#in-a-json-block). They take the place of the
