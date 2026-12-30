@@ -36,7 +36,12 @@
       "types": "./dist/types/entries/pagefind-record.d.ts",
       "import": "./dist/pagefind-record.js"
     },
+    "./stop-words": {
+      "types": "./dist/types/entries/stop-words.d.ts",
+      "import": "./dist/stop-words.js"
+    },
     "./locales/*": "./dist/locales/*.js",
+    "./stop-words/*": "./dist/stop-words/*.js",
     "./dist/*": "./dist/*"
   },
   "scripts": {

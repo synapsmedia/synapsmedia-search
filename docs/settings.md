@@ -72,6 +72,7 @@ Layout, dates and tokens can also be set in CSS, which suits a theme better: see
 | Search engine: `ghost`, `pagefind`, or the address of [your own adapter](adapters.md) | `adapter` | `adapter` | the loader's |
 | Where the Pagefind index is | `index` | `options.index` | needed for Pagefind |
 | The site the index is of, for a page on another domain | `site-url` | `options.siteUrl` | the page's own site |
+| Common words that don't count in a Pagefind search: [a language, or your own list](pagefind.md#ignore-common-words) | `stop-words` (a language) | `options.stopWords` | none |
 | Posts to leave out of Ghost's own search, as a [Ghost filter](https://docs.ghost.org/content-api/filtering) | `exclude` | `options.exclude` | none |
 | Language | `locale` | `locale` | the site's language |
 | Texts | | `labels` | [see the list](languages.md#change-a-text) |

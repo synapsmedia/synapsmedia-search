@@ -10,12 +10,15 @@
 //   G. matches in the title, excerpt, tags and authors, and their order;
 //   H. a site in a subdirectory, whose Ghost Admin is on another domain;
 //   I. filters by year, tag and author, their suggestions, and newest first, in one index and several;
-//   J. pages in their own section, above the posts, and dates.
+//   J. pages in their own section, above the posts, and dates;
+//   K. stop words: left out of a search that has other words, from a list or a function.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
 import * as pagefind from 'pagefind';
 import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
 import { pagefindRecord, RECORD_FORMAT } from '../dist/pagefind-record.js';
+import { withoutStopWords } from '../dist/stop-words.js';
 import { GHOST_INDEX, GHOST_KEY, check, readDialog, startServer, trackBundles, type } from './test-server.mjs';
 
 const INDEX = '/files/search-index/'; // any folder
@@ -108,12 +111,20 @@ const PAGED = [
 ].map((source) => pagefindRecord({ language: 'en', ...source }));
 const pagedFiles = await buildIndex((index) => Promise.all(PAGED.map((record) => index.addCustomRecord(record))));
 
+// K: the post a question is about doesn't have the question's words. The others have only those.
+const ASKED = [
+  { kind: 'post', url: '/trial/', title: 'Free trial', text: 'Try everything for 14 days.', publishedAt: '2025-03-01T10:00:00.000+03:00' },
+  { kind: 'post', url: '/another/', title: 'Another trial', text: 'It is free, and there is a catch: trial by jury.', publishedAt: '2024-03-01T10:00:00.000+03:00' },
+  ...Array.from({ length: 3 }, (_, i) => ({ kind: 'post', url: `/how-${i}/`, title: `How ${i}`, text: 'Is there a way to do this?' })),
+].map((source) => pagefindRecord({ language: 'en', ...source }));
+const askedFiles = await buildIndex((index) => Promise.all(ASKED.map((record) => index.addCustomRecord(record))));
+
 const htmlFiles = await buildIndex((index) =>
   Promise.all([index.addHTMLFile({ url: '/plain/', content: '<html lang="en"><body><h1>Plain page</h1><p>Written by hand about gardens.</p></body></html>' })]));
 await pagefind.close();
 
-const page = (base, ghostUrl = `${base}/`, params = `?index=${INDEX}`) => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
-<script defer src="/dist/loader-pagefind.js${params}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${ghostUrl}" data-locale="tr" crossorigin="anonymous"></script>
+const page = (base, ghostUrl = `${base}/`, params = `?index=${INDEX}`, head = '') => `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<script defer src="/dist/loader-pagefind.js${params}" data-key="${GHOST_KEY}" data-styles="" data-sodo-search="${ghostUrl}" data-locale="tr" crossorigin="anonymous"></script>${head}
 </head><body><a data-ghost-search href="#">Ara</a></body></html>`;
 const ghostFiles = Object.fromEntries(Object.entries(GHOST_INDEX).map(([kind, items]) =>
   [`/ghost/api/content/search-index/${kind}/`, JSON.stringify({ [kind]: items })]));
@@ -122,10 +133,10 @@ const browser = await chromium.launch();
 const errors = [];
 
 /** Opens the search of a site with these files. */
-async function openSite(files) {
+async function openSite(files, params, head) {
   const pages = { ...ghostFiles, ...files };
   const server = await startServer(pages);
-  pages['/'] = page(server.base);
+  pages['/'] = page(server.base, undefined, params, head);
   const tab = await browser.newPage({ viewport: { width: 900, height: 800 } });
   tab.on('pageerror', (e) => errors.push(String(e)));
   const bundles = trackBundles(tab);
@@ -413,6 +424,69 @@ try {
       return error;
     });
     check(failed.includes('no filters') && (await readDialog(s.tab)).error, "Ghost's own search: an error, not results that ignore the filters", failed);
+    await s.close();
+  }
+
+  console.log('K. stop words');
+  const lists = JSON.parse(await readFile(new URL('../dist/stop-words.json', import.meta.url), 'utf8'));
+  for (const [language, query, expected] of [
+    ['en', 'how to import members', 'import members'], ['en', 'What is a newsletter credit?', 'newsletter credit?'], ['en', "What\u2019s new", 'new'],
+    ['en', 'how do i', 'how do i'], ['en', 'the', 'the'], ['en', 'the &', 'the &'], ['en', '"the state of" the ghost', '"the state of" ghost'],
+    ['en', 'rock & roll', 'rock & roll'], ['en', '  two  spaces ', '  two  spaces '], ['en', '', ''],
+    ['tr', 'İÇİN savaş', 'savaş'], ['tr', 'NASIL mevlevî oluruz', 'mevlevî oluruz'], ['tr', 'nasil yapilir', 'yapilir'], ['tr', 'su faturası', 'su faturası'],
+    ['de', 'Fu\u0308r Kinder', 'Kinder'], ['pt', 'São Paulo', 'São Paulo'],
+  ]) check(withoutStopWords(query, lists[language]) === expected, `${language}: ${query} → ${expected}`, withoutStopWords(query, lists[language]));
+  check(withoutStopWords('the garden', []) === 'the garden' && withoutStopWords('the garden', ['', ' ']) === 'the garden', 'no words: the query as it is');
+
+  // Search ignores accents, so a word is only on a list when it means nothing without them either.
+  const WORDS_WITH_A_MEANING = { en: 'us it who will not no', tr: 'su on kim', de: 'uber', fr: 'ete son vers car sur-mesure', it: 'sei stato', pt: 'sao nada' };
+  for (const [language, words] of Object.entries(lists)) {
+    const taken = (WORDS_WITH_A_MEANING[language] ?? '').split(' ').filter((word) => word && withoutStopWords(`${word} x`, words) !== `${word} x`);
+    check(!taken.length && words.every((word) => word === word.normalize('NFC').toLowerCase()) && new Set(words).size === words.length, `${language}: ${words.length} words`, taken);
+  }
+
+  const titles = (result) => result.items.map((text) => text.slice(0, 7)).sort().join();
+  {
+    const plain = await openSite(askedFiles);
+    check(titles(await plain.search('is there a free trial')) === 'Another', 'without a list, every word has to be in the post', await details(plain.tab));
+    check(!plain.requests.some((p) => p.includes('/stop-words/')), 'and no list is downloaded');
+    await plain.close();
+
+    const s = await openSite(askedFiles, `?index=${INDEX}&stop-words=en-GB`);
+    check(s.requests.filter((p) => p.includes('/stop-words/')).join() === '/dist/stop-words/en.js', '?stop-words=en-GB: the English list, and no other', s.requests);
+    const asked = await s.search('Is there a FREE trial');
+    check(titles(asked) === 'Another,Free tr' && asked.marks.every((mark) => /free|trial/i.test(mark)), 'finds the post without them, and only marks the other words', asked);
+    check((await s.search('how is there')).items.length === 3, 'a search of nothing else is one for those words');
+    await s.search('is there a trial 2025');
+    const offer = await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="filter-offer"] span').textContent);
+    check(offer.endsWith('(1)'), 'a filter is counted without them', offer);
+    await s.tab.keyboard.press('Tab');
+    await s.tab.waitForTimeout(400);
+    const value = await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('input').value);
+    check(value === 'is there a trial' && titles(await readDialog(s.tab)) === 'Free tr', 'and the text stays as typed', { value, ...(await readDialog(s.tab)) });
+    await s.close();
+  }
+  {
+    const block = '<script type="application/json" data-sm-search-config>{ "options": { "stopWords": ["Is", "there", "a"] } }</script>';
+    const s = await openSite(askedFiles, undefined, block);
+    check(titles(await s.search('is there a free trial')) === 'Another,Free tr' && !s.requests.some((p) => p.includes('/stop-words/')), "the page's own words, in a JSON block", await details(s.tab));
+    await s.close();
+  }
+  for (const [name, stopWords, expected] of [
+    ['a function, waited for', "() => new Promise((resolve) => setTimeout(resolve, 600, ['is', 'there', 'a']))", 'Another,Free tr'],
+    ['one that fails: a search without', "() => Promise.reject(new Error('offline'))", 'Another'],
+    ['one that has none', '() => undefined', 'Another'],
+    ['a language without a list', "'xx'", 'Another'],
+  ]) {
+    const s = await openSite(askedFiles);
+    const found = await s.tab.evaluate(async ([index, code]) => {
+      const { createAdapter } = await import('/dist/adapters/pagefind.js');
+      const element = document.querySelector('sm-search');
+      element.adapter = createAdapter({ index, stopWords: (0, eval)(`(${code})`) }, { siteUrl: location.origin, params: {} });
+      return element.adapter.name;
+    }, [INDEX, stopWords]);
+    const result = await s.search('is there a free trial');
+    check(found === 'pagefind' && !result.error && titles(result) === expected, name, result);
     await s.close();
   }
 

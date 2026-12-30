@@ -45,8 +45,9 @@ const paths = [
   {
     // Not counted: the Ghost fallback, and Pagefind's own files, which come with the index
     // (about 85 KB, most of it WebAssembly, then the pieces of the index a search needs).
+    // Nor a list of stop words, which only a site that asks for one downloads.
     name: 'first search, Pagefind adapter + locale',
-    files: new Set(['loader-pagefind.js', ...core, 'adapters/pagefind.js', 'locales/tr.js']),
+    files: new Set(['loader-pagefind.js', ...core, 'adapters/pagefind.js', 'stop-words.js', 'locales/tr.js']),
     budget: 25 * KB,
   },
 ];

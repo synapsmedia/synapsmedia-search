@@ -1,10 +1,12 @@
 // Builds dist/ in two passes:
 //
 //   1. ES modules, sharing chunks: search.js (the dialog), start.js (the loader as a
-//      module), adapters/<name>.js, locales/<lang>.js and pagefind-record.js (for
-//      whoever builds a Pagefind index), plus chunks/*-[hash].js.
-//      Also dist/labels.json: every locale's strings plus the built-in English, for
-//      tools that show a site's defaults (one file, no module loading).
+//      module), adapters/<name>.js, locales/<lang>.js, pagefind-record.js (for
+//      whoever builds a Pagefind index), stop-words.js and stop-words/<lang>.js, plus
+//      chunks/*-[hash].js.
+//      Also dist/labels.json, every locale's strings plus the built-in English, and
+//      dist/stop-words.json, every list of stop words: for tools that show a site's
+//      defaults (one file, no module loading).
 //   2. One classic script per loader (loader.js, loader-<adapter>.js). Ghost writes its
 //      search tag as a plain <script>, which can't hold `import` statements, so these
 //      are self-contained and reach the modules above with import().
@@ -21,6 +23,7 @@ const locales = (await readdir(path.join(root, 'src/locales')))
   .filter((file) => file.endsWith('.json'))
   .map((file) => file.slice(0, -'.json'.length))
   .sort();
+const stopWords = (await readdir(path.join(root, 'src/stop-words'))).map((file) => file.slice(0, -'.json'.length)).sort();
 
 export const ADAPTERS = ['ghost', 'pagefind'];
 export const LOADERS = ['loader', ...ADAPTERS.map((name) => `loader-${name}`)];
@@ -67,8 +70,10 @@ await build({
         search: 'src/entries/search.ts',
         start: 'src/entries/start.ts',
         'pagefind-record': 'src/entries/pagefind-record.ts',
+        'stop-words': 'src/entries/stop-words.ts',
         ...Object.fromEntries(ADAPTERS.map((name) => [`adapters/${name}`, `src/adapters/${name}/index.ts`])),
         ...Object.fromEntries(locales.map((name) => [`locales/${name}`, `src/locales/${name}.json`])),
+        ...Object.fromEntries(stopWords.map((name) => [`stop-words/${name}`, `src/stop-words/${name}.json`])),
       },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,
@@ -89,6 +94,10 @@ for (const name of locales) {
   labels[name] = JSON.parse(await readFile(path.join(root, 'src/locales', `${name}.json`), 'utf8'));
 }
 await writeFile(path.join(root, 'dist/labels.json'), JSON.stringify(labels));
+
+const lists = {};
+for (const name of stopWords) lists[name] = JSON.parse(await readFile(path.join(root, 'src/stop-words', `${name}.json`), 'utf8'));
+await writeFile(path.join(root, 'dist/stop-words.json'), JSON.stringify(lists));
 
 for (const name of LOADERS) {
   console.log(`Building ${name}.js…`);
