@@ -103,6 +103,47 @@ loader-pagefind.js?index=/search-index/&exclude=tag:hash-no-search
 
 The posts stay public. They only don't show up in search.
 
+## Ignore common words
+
+Pagefind only finds posts that have every word of a search. So "is there a free trial" misses a post called "Free trial"
+that never says "is there". Name the language of your site, and such words don't count:
+
+```text
+loader-pagefind.js?index=/search-index/&stop-words=en
+```
+
+| `stop-words=` | |
+|---|---|
+| `de` | German |
+| `en` | English |
+| `es` | Spanish |
+| `fr` | French |
+| `it` | Italian |
+| `nl` | Dutch |
+| `pt` | Portuguese |
+| `tr` | Turkish |
+
+- A search of nothing but common words, such as "how to", still looks for those words.
+- The index stays the same, so you can turn this on and off without building it again.
+
+To choose the words yourself, list them in a [JSON block](settings.md#in-a-json-block). They take the place of the
+built-in list, and upper case and accents don't matter:
+
+```html
+<script type="application/json" data-sm-search-config>
+{ "options": { "stopWords": ["the", "a", "recipe"] } }
+</script>
+```
+
+With the loader as an ES module, `stopWords` can also be a function that returns the words, or a promise of them.
+
+The lists are short on purpose, and leave out words that also mean something else, such as "it" and "will". They are in
+[`src/stop-words`](https://github.com/synapsmedia/synapsmedia-search/tree/main/src/stop-words): a better one, or one for
+another language, is welcome. All of them in one file, for tools that want to show them: `%CDN%/stop-words.json`.
+
+Do you search on a server of your own? `withoutStopWords(query, words)` from `@synapsmedia/search/stop-words` leaves out
+the same words there.
+
 ## What visitors find
 
 - Tags, authors and pages have their own sections, above the posts.

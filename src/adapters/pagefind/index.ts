@@ -1,5 +1,6 @@
 import type { AdapterEnv, FilterSuggestion, FilterValue, HighlightRanges, LoadMoreResult, SearchAdapter, SearchContext, SearchItem, SearchResponse, SearchSection } from '../../core/types';
 import { fold, matchRanges, trimExcerptToMatch } from '../../core/highlight';
+import { withoutStopWords } from '../../core/stop-words';
 import { decodeDate, markDotlessI, showDotlessI } from './record';
 import { filterCandidates, type FilterCounts } from './suggest';
 
@@ -28,6 +29,37 @@ export interface PagefindAdapterOptions {
   siteUrl: string;
   /** Ghost fallback (data-sodo-search / data-key), with what it leaves out as the index does. */
   ghostFallback?: { adminUrl: string; apiKey: string; exclude?: string };
+  /**
+   * Words to leave out of a search that has others: the language of a built-in list (`en`, see
+   * STOP_WORDS), words of your own, or a function that gets them, called when the adapter starts.
+   * The first search waits for it; if it fails, no word is left out.
+   */
+  stopWords?: string | string[] | (() => string[] | Promise<string[]>);
+}
+
+/** The built-in lists, each a file of its own that is only downloaded when it's used. */
+const STOP_WORDS: Record<string, () => Promise<{ default: string[] }>> = {
+  de: () => import('../../stop-words/de.json'),
+  en: () => import('../../stop-words/en.json'),
+  es: () => import('../../stop-words/es.json'),
+  fr: () => import('../../stop-words/fr.json'),
+  it: () => import('../../stop-words/it.json'),
+  nl: () => import('../../stop-words/nl.json'),
+  pt: () => import('../../stop-words/pt.json'),
+  tr: () => import('../../stop-words/tr.json'),
+};
+
+async function loadStopWords(from: PagefindAdapterOptions['stopWords']): Promise<string[]> {
+  try {
+    if (typeof from !== 'string') return (typeof from === 'function' ? await from() : from) ?? [];
+    const language = from.toLowerCase().split(/[-_]/)[0];
+    if (!language) return [];
+    if (!Object.hasOwn(STOP_WORDS, language)) throw new Error(`there is no list for "${from}", only for ${Object.keys(STOP_WORDS).join(', ')}`);
+    return (await STOP_WORDS[language]()).default;
+  } catch (error) {
+    console.warn('[synapsmedia-search] searching without stop words:', error);
+    return [];
+  }
 }
 
 // The parts of Pagefind's browser API used here.
@@ -86,6 +118,8 @@ const META_WEIGHTS = { title: 10, excerpt: 3, tags: 3, authors: 2, image: 0, dat
 /** Matched results whose text hasn't been downloaded yet, per section. */
 interface Pending {
   query: string;
+  /** What was searched for: the query without its stop words. */
+  words: string;
   /** By date, a group per index, since strays are a matter of one index (see isStray). Else one group. */
   groups: PagefindResult[][];
 }
@@ -95,6 +129,7 @@ export class PagefindAdapter implements SearchAdapter {
   #siteUrl: string;
   #ghostFallback?: PagefindAdapterOptions['ghostFallback'];
   #pagefind: Promise<PagefindModule>;
+  #stopWords: Promise<string[]>;
   #fallback: SearchAdapter | null = null;
   #ctx: SearchContext | null = null;
   #pending = new Map<string, Pending>();
@@ -120,6 +155,7 @@ export class PagefindAdapter implements SearchAdapter {
     // Started now, so it runs while the dialog itself downloads.
     this.#pagefind = this.#start();
     this.#pagefind.catch(() => {}); // handled in init()
+    this.#stopWords = loadStopWords(options.stopWords);
   }
 
   async #start(): Promise<PagefindModule> {
@@ -185,15 +221,17 @@ export class PagefindAdapter implements SearchAdapter {
   async #searchIndex(query: string, ctx: SearchContext): Promise<SearchResponse> {
     const pagefind = await this.#pagefind;
     const counts = await (this.#counts ??= this.#countPosts(pagefind));
+    const stopWords = await this.#stopWords;
+    const words = withoutStopWords(query, stopWords);
     // The searches only read what is in memory by now, or the same pieces of the index.
     const [found, offer, available] = await Promise.all([
-      this.#find(pagefind, query, ctx, counts),
-      this.#suggest(pagefind, query, ctx, counts).catch(() => undefined), // results matter more
+      this.#find(pagefind, words, ctx, counts),
+      this.#suggest(pagefind, query, ctx, counts, stopWords).catch(() => undefined), // results matter more
       this.#available(pagefind, ctx.filters, counts),
     ]);
     ctx.signal.throwIfAborted(); // a newer query is running: don't download this one's results
 
-    const pending = new Map<string, Pending>(found.map(({ id, groups }) => [id, { query, groups }]));
+    const pending = new Map<string, Pending>(found.map(({ id, groups }) => [id, { query, words, groups }]));
     const pages = await Promise.all(found.map(({ id }) => this.#nextPage(pending.get(id)!, id === 'pages' ? PAGES_SHOWN : pageSize(ctx))));
     ctx.signal.throwIfAborted();
 
@@ -263,9 +301,10 @@ export class PagefindAdapter implements SearchAdapter {
   }
 
   /** The best filter for the end of the query that leaves results, counted as accepting it would. */
-  async #suggest(pagefind: PagefindModule, query: string, { filters }: SearchContext, counts: FilterCounts): Promise<FilterSuggestion | undefined> {
+  async #suggest(pagefind: PagefindModule, query: string, { filters }: SearchContext, counts: FilterCounts, stopWords: string[]): Promise<FilterSuggestion | undefined> {
     for (const candidate of filterCandidates(query, counts, filters).slice(0, 3)) {
-      const { id, value, query: rest } = candidate;
+      const { id, value } = candidate;
+      const rest = withoutStopWords(candidate.query, stopWords);
       const results = await this.#posts(pagefind, rest, [...filters.filter((filter) => filter.id !== id), candidate], counts);
       // The best one is a stray only when they all are.
       if (!results.length || (rest && !(await this.#load(results.slice(0, 1), rest)).length)) continue;
@@ -297,7 +336,7 @@ export class PagefindAdapter implements SearchAdapter {
     pending.groups = pending.groups.filter((group) => group.length);
     while (items.length < size && pending.groups.length) {
       const [group, ...others] = pending.groups;
-      const batch = await this.#load(group.slice(0, size), pending.query);
+      const batch = await this.#load(group.slice(0, size), pending.words);
       const rest = batch.length ? group.slice(size) : [];
       pending.groups = rest.length ? [rest, ...others] : others;
       items.push(...batch);
@@ -429,7 +468,8 @@ function isStray(words: string[], query: string): boolean {
 /**
  * For loaders (adapters/pagefind.js). `options.index` or the loader's `data-index` (`?index=`)
  * says where the index is, relative to the site. The site is the one the page is on, unless
- * `options.siteUrl` or `data-site-url` (`?site-url=`) says otherwise.
+ * `options.siteUrl` or `data-site-url` (`?site-url=`) says otherwise. `data-stop-words`
+ * (`?stop-words=en`) is the language of a built-in list.
  */
 export function createAdapter(options: Partial<PagefindAdapterOptions> & { exclude?: string }, env: AdapterEnv): PagefindAdapter {
   const index = options.index || env.params.index;
@@ -438,6 +478,7 @@ export function createAdapter(options: Partial<PagefindAdapterOptions> & { exclu
   return new PagefindAdapter({
     index: new URL(index, withSlash(siteUrl)).href,
     siteUrl,
+    stopWords: options.stopWords ?? env.params.stopWords,
     ghostFallback: options.ghostFallback ?? (env.contentApiKey ? { adminUrl: env.adminUrl, apiKey: env.contentApiKey, exclude: options.exclude || env.params.exclude } : undefined),
   });
 }

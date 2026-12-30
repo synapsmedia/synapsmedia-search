@@ -44,6 +44,8 @@ Then:
 | `locales/<lang>.js` | One ES module per language. |
 | `labels.json` | Every language's strings in one file, with the built-in English under `en`. |
 | `pagefind-record.js` | For whoever builds a Pagefind index (Node.js). |
+| `stop-words.js` | Leaves common words such as "the" out of a search, as the Pagefind adapter can. For a search server (Node.js). |
+| `stop-words/<lang>.js`, `stop-words.json` | The lists of common words: one ES module per language, and all in one file. |
 
 ## Develop
 
@@ -68,6 +70,7 @@ src/
   loader/      the loader: settings, takeover, lazy loading
   entries/     what dist/ is built from
   locales/     locale packs
+  stop-words/  common words a search can ignore, by language
 docs/          the documentation site
 demo/          a playground
 scripts/       build, size report, smoke tests, locale import
