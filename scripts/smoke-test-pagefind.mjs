@@ -10,7 +10,7 @@
 //   G. matches in the title, excerpt, tags and authors, and their order;
 //   H. a site in a subdirectory, whose Ghost Admin is on another domain;
 //   I. filters by year, tag and author, their suggestions, and newest first, in one index and several;
-//   J. pages in their own section, above the posts, and dates;
+//   J. pages among the posts, and dates;
 //   K. stop words: left out of a search that has other words, from a list or a function.
 //
 //   npm run build && node scripts/smoke-test-pagefind.mjs
@@ -104,10 +104,15 @@ for (const year of YEARS) {
 }
 
 // J: five pages and two posts with the same word. One page is as old as a post, and has a tag of its own.
+// Then a page that is named after what others only mention, or have in their titles more than once.
 const PAGED = [
   ...Array.from({ length: 5 }, (_, i) => ({ kind: 'page', url: `/page-${i}/`, title: `Page ${i}`, text: 'Our terrace.', publishedAt: '2025-03-01T10:00:00.000+03:00', tags: ['House'] })),
   { kind: 'post', url: '/new/', title: 'New', text: 'A terrace.', publishedAt: '2026-01-01T00:30:00.000+03:00' },
   { kind: 'post', url: '/old/', title: 'Old', text: 'A terrace too.', publishedAt: '2025-03-01T10:00:00.000+03:00', tags: ['Garden'] },
+  { kind: 'page', url: '/privacy/', title: 'Privacy policy', text: `We keep an api and, somewhere else, a key. ${'Nothing to see here. '.repeat(20)}` },
+  { kind: 'post', url: '/keys/', title: 'Protected api keys', text: 'An api key for each app.' },
+  { kind: 'page', url: '/about/', title: 'About the people of the house', text: 'Who we are. '.repeat(30) },
+  { kind: 'post', url: '/about-us/', title: 'All about us, about you', text: 'About, about, about.' },
 ].map((source) => pagefindRecord({ language: 'en', ...source }));
 const pagedFiles = await buildIndex((index) => Promise.all(PAGED.map((record) => index.addCustomRecord(record))));
 
@@ -192,7 +197,7 @@ try {
   check(author.links.join() === `${a.base}/author/ayse/`, 'an author', author);
   const aboutPage = await a.search('sahibini');
   check(aboutPage.links.join() === `${a.base}/hakkinda/`, 'a page', aboutPage);
-  check(aboutPage.sections.join() === 'Sayfalar', 'in its own section', aboutPage.sections);
+  check(aboutPage.sections.join() === 'Yazılar ve Sayfalar', 'under a name for posts and pages', aboutPage.sections);
 
   const deep = await a.search('fil');
   check(deep.items.length === 1 && deep.marks.join() === 'fil', 'a word deep in the text, its punctuation unmarked', deep);
@@ -384,20 +389,45 @@ try {
       const root = document.querySelector('sm-search').shadowRoot;
       return Object.fromEntries([...root.querySelectorAll('[data-section-id]')].map((section) => [section.dataset.sectionId, {
         links: [...section.querySelectorAll('[data-part~="item"]')].map((n) => new URL(n.href).pathname),
+        name: section.querySelector('[data-part~="section-title"]').firstChild.textContent,
         dates: [...section.querySelectorAll('[data-part="item-date"]')].map((n) => `${n.dateTime} ${n.textContent}`),
         more: !!section.querySelector('[data-part="show-more"]'),
       }]));
     });
     await s.search('terrace');
     const both = await parts();
-    check(Object.keys(both).join() === 'pages,posts' && both.pages.links.length === 3 && both.pages.more && both.posts.links.length === 2, 'three pages above the posts', both);
+    check(Object.keys(both).join() === 'posts' && both.posts.links.length === 7 && new Set(both.posts.links).size === 7, 'posts and pages in one list', both);
+    check(both.posts.name === 'Yazılar ve Sayfalar', 'its name says so', both.posts);
     check(both.posts.dates.length === 0, 'no dates, unless asked for', both.posts);
-    await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-section-id="pages"] [data-part="show-more"]').click());
-    await s.tab.waitForTimeout(300);
-    check((await parts()).pages.links.length === 5 && !(await parts()).pages.more, '"Show more": the others');
     await s.tab.evaluate(() => { document.querySelector('sm-search').config = { dates: 'show' }; });
     const dated = await parts();
-    check(dated.posts.dates.includes("2026-01-01 1 Oca 2026") && dated.posts.dates.length === 2 && dated.pages.dates.length === 0, "a post's date on the site's clock, none for pages", dated);
+    check(dated.posts.dates.includes("2026-01-01 1 Oca 2026") && dated.posts.dates.length === 2, "a post's date on the site's clock, none for pages", dated);
+
+    await s.search('api key');
+    check((await parts()).posts.links.join() === '/keys/,/privacy/', 'a page that matches less well comes after the post', await parts());
+    for (const query of ['about', 'About the p', '"about"']) {
+      await s.search(query);
+      check((await parts()).posts.links.join() === '/about/,/about-us/' || (query === 'About the p' && (await parts()).posts.links[0] === '/about/'), `${query}: first the page whose title starts with it`, await parts());
+    }
+    await s.search('people');
+    check((await parts()).posts.links[0] === '/about/', 'a page is found by another word of its title', await parts());
+
+    const set = async (config, labels = {}) => {
+      await s.tab.evaluate(([config, labels]) => { const el = document.querySelector('sm-search'); el.config = config; el.labels = labels; }, [config, labels]);
+      await s.search('terrace');
+      return (await parts()).posts;
+    };
+    const without = await set({ hiddenSections: ['pages'] });
+    check(without.links.length === 2 && without.links.every((link) => !link.startsWith('/page-')) && without.name === 'Yazılar', 'without pages, when those are hidden', without);
+    const own = await set({ hiddenSections: null }, { posts: 'Makaleler' });
+    check(own.links.length === 7 && own.name === 'Makaleler', "the page's own name for posts stays", own);
+    const both2 = await set({}, { postsAndPages: 'Her şey' });
+    check(both2.name === 'Her şey', 'or its name for both', both2);
+    await set({}, { posts: null, postsAndPages: null });
+
+    await s.tab.evaluate(() => document.querySelector('sm-search').shadowRoot.querySelector('[data-part="sort"]').click());
+    await s.tab.waitForTimeout(400);
+    check((await parts()).posts.links.join() === '/new/,/old/' && (await parts()).posts.name === 'Yazılar', 'newest first: posts only', await parts());
 
     for (const query of ['terrace 2025', 'terrace 2026', 'terrace 01']) {
       await s.search(query);

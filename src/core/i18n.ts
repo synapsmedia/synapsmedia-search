@@ -9,6 +9,7 @@ export const DEFAULT_LABELS: SynapsMediaSearchLabels = {
   cancel: 'Cancel',
   clearSearch: 'Clear search',
   posts: 'Posts',
+  postsAndPages: 'Posts & Pages',
   pages: 'Pages',
   authors: 'Authors',
   tags: 'Tags',
@@ -45,6 +46,14 @@ export function pickLocale(locale: string | null | undefined, available: readonl
   const byLower = new Map(available.map((name) => [name.toLowerCase(), name]));
   const found = byLower.get(wanted) ?? byLower.get(wanted.split('-')[0]);
   return found && found !== 'en' ? found : null;
+}
+
+/**
+ * All strings, from the weakest layer to the strongest. A layer with its own name for posts and
+ * none for posts and pages means its own for both: "Articles" stays "Articles".
+ */
+export function mergeLabels(...layers: Translations[]): SynapsMediaSearchLabels & Translations {
+  return Object.assign({}, DEFAULT_LABELS, ...layers.map((layer) => (layer.posts && !layer.postsAndPages ? { ...layer, postsAndPages: layer.posts } : layer)));
 }
 
 /** Drops empty and non-string values, so a pack or override never blanks a string. */

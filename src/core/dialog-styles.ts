@@ -722,20 +722,6 @@ export const DIALOG_STYLES = /* css */ `
     white-space: normal;
   }
 
-  /* Pages stand above the posts, so they take little room: no images, and a small "Show more". */
-  :is([data-layout='list-images'], [data-layout='grid']) [data-part~='section-pages'] a[data-part~='item-entry'] { display: block; grid-row: auto; margin-bottom: 0; }
-  :is([data-layout='list-images'], [data-layout='grid']) [data-part~='section-pages'] a[data-part~='item-entry'] > [data-part~='item-image'] { display: none; }
-  [data-part~='section-pages'] > [data-part='show-more'] {
-    justify-self: start;
-    width: auto;
-    margin: 0 0 ${r(0.4)};
-    padding: ${r(0.4)} 0;
-    border: 0;
-    font-size: var(--_sms-small-font-size);
-    font-weight: 500;
-    color: var(--_sms-secondary);
-  }
-
   /* Titles only, one line each. */
   dialog[data-layout='compact'] {
     --_sms-title-font-size: var(--sm-search-title-font-size, ${r(1.5)});

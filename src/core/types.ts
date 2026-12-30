@@ -64,6 +64,8 @@ export interface SearchSection {
   id: string;
   /** Only for sections of the adapter's own: 'posts', 'pages', 'tags' and 'authors' are named by the element. */
   label?: string;
+  /** For 'posts': pages can be among them, so the section is called "Posts & Pages". */
+  includesPages?: boolean;
   items: SearchItem[];
   /** True when more items exist beyond `items`. */
   hasMore?: boolean;
@@ -92,6 +94,11 @@ export interface SearchContext {
   filters: readonly FilterValue[];
   /** Results by date instead of by how well they match. */
   newestFirst: boolean;
+  /**
+   * `config.hiddenSections`. The element leaves these sections out by itself. An adapter that lists
+   * pages among the posts has to leave those out when this has 'pages'.
+   */
+  hiddenSections?: readonly string[];
   /** The host element, for adapters that need to read attributes or dispatch extra events. */
   element: HTMLElement;
   /** A string in the visitor's language: the page's labels, then the locale, then `fallback`. */
@@ -210,6 +217,8 @@ export interface SynapsMediaSearchLabels {
   cancel: string;
   clearSearch: string;
   posts: string;
+  /** Of the posts when pages can be among them. Without one, a text for `posts` in the same place is used. */
+  postsAndPages: string;
   pages: string;
   authors: string;
   tags: string;

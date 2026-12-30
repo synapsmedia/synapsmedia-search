@@ -66,8 +66,6 @@ different inside a media query.
 
 ### Good to know
 
-Pages stand above the posts, so they are text only in every layout.
-
 Post titles take two lines at most, and end in "…" when they don't fit.
 
 You can still adjust a layout with `::part()`, for example `sm-search::part(item-title) { -webkit-line-clamp: 3; }`.

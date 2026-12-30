@@ -350,7 +350,7 @@ try {
       el.adapter = adapter;
       return images;
     });
-    check(JSON.stringify(paged) === '{"list":"00","list-images":"01","grid":"01","compact":"00"}', 'pages have no image, in any layout', paged);
+    check(JSON.stringify(paged) === '{"list":"00","list-images":"11","grid":"11","compact":"00"}', 'a picture for pages too, where the layout has them', paged);
     const hidden = await read({ site: { hiddenSections: ['tags', 'pages'] } });
     check(hidden.sections === 'posts' && !hidden.offer, "a hidden section, and its filter isn't offered", hidden);
     await tab.close();

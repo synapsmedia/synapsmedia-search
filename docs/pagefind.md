@@ -148,8 +148,10 @@ the same words there.
 
 ## What visitors find
 
-- Tags, authors and pages have their own sections, above the posts.
-- Among posts, a match in the title counts most, then one in the excerpt or a tag, then an author, then the text.
+- Tags and authors have their own sections, above the posts.
+- Posts and pages are in one list, the best match first. A page whose title starts with what they typed, such as "About",
+  comes before the posts. Next to a filter, and with "Newest first", there are only posts.
+- In that list, a match in the title counts most, then one in the excerpt or a tag, then an author, then the text.
 - Searching for a tag or an author also finds their posts. On a site with one author, the name finds only the author.
 - Accents don't matter: `cafe` finds "café". Turkish works with and without Turkish letters.
 
