@@ -1,7 +1,7 @@
 # Texts and languages
 
 The dialog speaks the language of your site: the one under **Settings → Publication language** in Ghost Admin.
-46 languages come with it, and English. Arabic, Hebrew, Persian and Urdu run from right to left.
+48 languages come with it, and English. Arabic, Hebrew, Persian and Urdu run from right to left.
 
 <Demo locale="tr" query="coffee" :height="380" />
 
